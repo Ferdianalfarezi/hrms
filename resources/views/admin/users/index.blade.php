@@ -8,9 +8,9 @@
         <h1 style="font-size: clamp(26px, 4vw, 40px); font-weight: 500; letter-spacing: -.03em;">{{ __('Kelola User') }}</h1>
         <p class="muted" style="margin: 2px 0 0;">{{ __(':count user terdaftar', ['count' => $users->total()]) }}</p>
     </div>
-    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <form method="GET" style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <select name="last_login" onchange="this.form.requestSubmit()" aria-label="{{ __('Login terakhir') }}">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end;">
+        <form method="GET" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <select name="last_login" onchange="this.form.requestSubmit()" aria-label="{{ __('Login terakhir') }}" style="width: auto; min-width: 190px; border-radius: 999px;">
                 <option value="">{{ __('Semua login') }}</option>
                 <option value="latest" @selected($lastLogin === 'latest')>{{ __('Terakhir login') }}</option>
                 <option value="today" @selected($lastLogin === 'today')>{{ __('Login hari ini') }}</option>
@@ -21,7 +21,7 @@
             <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Cari NIK atau nama...') }}" style="width: 240px; border-radius: 999px;">
             <button type="submit" class="btn btn-ghost">{{ __('Cari') }}</button>
         </form>
-        <a href="{{ route('admin.users.create') }}" class="btn">{{ __('+ Tambah User') }}</a>
+        <a href="{{ route('admin.users.create') }}" class="btn" style="white-space: nowrap;">{{ __('+ Tambah User') }}</a>
     </div>
 </div>
 
