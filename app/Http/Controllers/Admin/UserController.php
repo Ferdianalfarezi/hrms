@@ -18,15 +18,32 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    /**
+     * Pilihan filter login terakhir: urut terbaru, hari ini, 7 hari, 30 hari, belum pernah login.
+     *
+     * @var list<string>
+     */
+    private const LAST_LOGIN_FILTERS = ['latest', 'today', '7d', '30d', 'never'];
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q'));
+        $lastLogin = (string) $request->query('last_login');
+
+        if (! in_array($lastLogin, self::LAST_LOGIN_FILTERS, true)) {
+            $lastLogin = '';
+        }
 
         $users = User::query()
             ->with(['applications', 'managedDepartments'])
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('nik', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%");
             }))
+            ->when($lastLogin === 'today', fn ($query) => $query->where('last_login_at', '>=', today()))
+            ->when($lastLogin === '7d', fn ($query) => $query->where('last_login_at', '>=', now()->subDays(7)))
+            ->when($lastLogin === '30d', fn ($query) => $query->where('last_login_at', '>=', now()->subDays(30)))
+            ->when($lastLogin === 'never', fn ($query) => $query->whereNull('last_login_at'))
+            ->when(! in_array($lastLogin, ['', 'never'], true), fn ($query) => $query->orderByRaw('last_login_at IS NULL')->orderByDesc('last_login_at'))
             ->orderBy('nik')
             ->paginate(15)
             ->withQueryString();
@@ -35,6 +52,7 @@ class UserController extends Controller
             'users' => $users,
             'roleNames' => Role::pluck('name', 'id'),
             'search' => $search,
+            'lastLogin' => $lastLogin,
         ]);
     }
 

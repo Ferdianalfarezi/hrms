@@ -76,6 +76,36 @@ class UserManagementTest extends TestCase
             ->assertSeeInOrder(['Budi Santoso', '27 Oct 2026 08:15', 'Siti Aminah', 'Belum pernah login']);
     }
 
+    public function test_user_list_can_be_sorted_by_latest_login(): void
+    {
+        User::factory()->create(['nik' => '2001', 'name' => 'Budi Santoso', 'last_login_at' => now()->subDays(3)]);
+        User::factory()->create(['nik' => '2002', 'name' => 'Siti Aminah', 'last_login_at' => now()->subHour()]);
+        User::factory()->create(['nik' => '2003', 'name' => 'Joko Widodo']);
+
+        $this->actingAs($this->admin)->get('/admin/users?last_login=latest')
+            ->assertOk()
+            ->assertSeeInOrder(['Siti Aminah', 'Budi Santoso', 'Joko Widodo']);
+    }
+
+    public function test_user_list_can_be_filtered_by_last_login_period(): void
+    {
+        User::factory()->create(['nik' => '2001', 'name' => 'Budi Santoso', 'last_login_at' => now()->subDays(10)]);
+        User::factory()->create(['nik' => '2002', 'name' => 'Siti Aminah', 'last_login_at' => now()->subDays(2)]);
+        User::factory()->create(['nik' => '2003', 'name' => 'Joko Widodo']);
+
+        $this->actingAs($this->admin)->get('/admin/users?last_login=7d')
+            ->assertOk()
+            ->assertSee('Siti Aminah')
+            ->assertDontSee('Budi Santoso')
+            ->assertDontSee('Joko Widodo');
+
+        $this->actingAs($this->admin)->get('/admin/users?last_login=never')
+            ->assertOk()
+            ->assertSee('Joko Widodo')
+            ->assertDontSee('Budi Santoso')
+            ->assertDontSee('Siti Aminah');
+    }
+
     public function test_superadmin_can_create_user_with_access(): void
     {
         $this->actingAs($this->admin)->post('/admin/users', [

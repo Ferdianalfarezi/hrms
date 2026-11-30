@@ -9,7 +9,15 @@
         <p class="muted" style="margin: 2px 0 0;">{{ __(':count user terdaftar', ['count' => $users->total()]) }}</p>
     </div>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <form method="GET" style="display: flex; gap: 8px;">
+        <form method="GET" style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <select name="last_login" onchange="this.form.requestSubmit()" aria-label="{{ __('Login terakhir') }}">
+                <option value="">{{ __('Semua login') }}</option>
+                <option value="latest" @selected($lastLogin === 'latest')>{{ __('Terakhir login') }}</option>
+                <option value="today" @selected($lastLogin === 'today')>{{ __('Login hari ini') }}</option>
+                <option value="7d" @selected($lastLogin === '7d')>{{ __('Login 7 hari terakhir') }}</option>
+                <option value="30d" @selected($lastLogin === '30d')>{{ __('Login 30 hari terakhir') }}</option>
+                <option value="never" @selected($lastLogin === 'never')>{{ __('Belum pernah login') }}</option>
+            </select>
             <input type="search" name="q" value="{{ $search }}" placeholder="{{ __('Cari NIK atau nama...') }}" style="width: 240px; border-radius: 999px;">
             <button type="submit" class="btn btn-ghost">{{ __('Cari') }}</button>
         </form>

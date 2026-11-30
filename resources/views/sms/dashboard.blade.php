@@ -667,6 +667,125 @@
         function chartCanvas(plot, title, legend) {
             var svg = plot.querySelector('svg');
             if (!svg) return Promise.reject(new Error(__t('Grafik belum tampil.')));
+            return svgImage(svg).then(function (image) {
+                var pad = 20, headH = 56;
+                var c = blankCanvas(image.width + pad * 2, image.height + headH + pad * 2);
+                drawImageHeader(c.ctx, title, legend, pad, pad);
+                c.ctx.drawImage(image.img, pad, pad + headH, image.width, image.height);
+                return c.canvas;
+            });
+        }
+
+        function isPainted(color) {
+            return !!color && color !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(color);
+        }
+
+        // Latar (dengan sudut membulat) & garis tepi satu elemen HTML, di posisi yang sama seperti di layar.
+        function paintBox(ctx, node, ox, oy) {
+            var s = getComputedStyle(node);
+            if (s.display === 'none' || s.visibility === 'hidden') return;
+            var r = node.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            var x = r.left - ox, y = r.top - oy;
+            if (isPainted(s.backgroundColor)) {
+                var max = Math.min(r.width, r.height) / 2;
+                var radii = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius']
+                    .map(function (prop) { return Math.min(max, parseFloat(s[prop]) || 0); });
+                ctx.fillStyle = s.backgroundColor;
+                if (ctx.roundRect) {
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, r.width, r.height, radii);
+                    ctx.fill();
+                } else {
+                    ctx.fillRect(x, y, r.width, r.height);
+                }
+            }
+            [['Top', x, y, r.width, 0], ['Bottom', x, y + r.height, r.width, 0], ['Left', x, y, 0, r.height], ['Right', x + r.width, y, 0, r.height]].forEach(function (b) {
+                var w = parseFloat(s['border' + b[0] + 'Width']);
+                if (!w || s['border' + b[0] + 'Style'] === 'none' || !isPainted(s['border' + b[0] + 'Color'])) return;
+                ctx.fillStyle = s['border' + b[0] + 'Color'];
+                var bx = b[0] === 'Right' ? b[1] - w : b[1], by = b[0] === 'Bottom' ? b[2] - w : b[2];
+                ctx.fillRect(bx, by, b[3] || w, b[4] || w);
+            });
+        }
+
+        // Teks satu text node digambar di posisi & dengan font/warna yang sama seperti di layar.
+        function paintText(ctx, textNode, ox, oy) {
+            var text = textNode.textContent.replace(/\s+/g, ' ').trim();
+            if (!text || !textNode.parentElement) return;
+            var range = document.createRange();
+            range.selectNodeContents(textNode);
+            var r = range.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            var s = getComputedStyle(textNode.parentElement);
+            if (s.visibility === 'hidden') return;
+            if (s.textTransform === 'uppercase') text = text.toUpperCase();
+            else if (s.textTransform === 'lowercase') text = text.toLowerCase();
+            ctx.font = s.fontStyle + ' ' + s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily;
+            if ('letterSpacing' in ctx) ctx.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
+            ctx.fillStyle = s.color;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, r.left - ox, r.top - oy + r.height / 2);
+            if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+        }
+
+        function paintElement(ctx, root, ox, oy) {
+            var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            for (var node = root; node; node = walker.nextNode()) {
+                if (node.nodeType === Node.TEXT_NODE) paintText(ctx, node, ox, oy);
+                else paintBox(ctx, node, ox, oy);
+            }
+        }
+
+        /**
+         * Seluruh isi modal (legenda, grafik, tabel, judul bagian) -> satu gambar, tata letaknya sama seperti di layar.
+         * Baris tombol aksi tidak ikut; tabel yang lebih lebar dari modal tetap tergambar penuh.
+         */
+        function modalCanvas(body, title, subtitle) {
+            var parts = Array.prototype.filter.call(body.children, function (part) {
+                return !part.classList.contains('chart-actions') && part.getBoundingClientRect().height > 0;
+            });
+            if (!parts.length) return Promise.reject(new Error(__t('Grafik belum tampil.')));
+            var left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+            parts.forEach(function (part) {
+                [part].concat(Array.prototype.slice.call(part.querySelectorAll('table'))).forEach(function (node) {
+                    var r = node.getBoundingClientRect();
+                    left = Math.min(left, r.left); top = Math.min(top, r.top);
+                    right = Math.max(right, r.right); bottom = Math.max(bottom, r.bottom);
+                });
+            });
+            var svg = body.querySelector('.chart-plot svg');
+            return (svg ? svgImage(svg) : Promise.resolve(null)).then(function (image) {
+                var pad = 24, headH = 52;
+                var c = blankCanvas(Math.ceil(right - left) + pad * 2, Math.ceil(bottom - top) + headH + pad * 2);
+                var ctx = c.ctx;
+                var font = getComputedStyle(document.body).fontFamily;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '700 18px ' + font;
+                ctx.fillText(title, pad, pad + 10);
+                ctx.fillStyle = '#64748b';
+                ctx.font = '400 12px ' + font;
+                ctx.fillText(subtitle, pad, pad + 32);
+
+                var ox = left - pad, oy = top - pad - headH;
+                parts.forEach(function (part) {
+                    if (part.classList.contains('chart-plot')) {
+                        if (!image) return;
+                        var r = svg.getBoundingClientRect();
+                        ctx.drawImage(image.img, r.left - ox, r.top - oy, image.width, image.height);
+                        return;
+                    }
+                    paintElement(ctx, part, ox, oy);
+                });
+                return c.canvas;
+            });
+        }
+
+        // SVG -> Image yang siap digambar ke kanvas (style dari CSS disalin ke tiap elemen).
+        function svgImage(svg) {
             var clone = svg.cloneNode(true);
             var originals = svg.querySelectorAll('*'), copies = clone.querySelectorAll('*');
             originals.forEach(function (node, i) {
@@ -682,13 +801,7 @@
 
             return new Promise(function (resolve, reject) {
                 var img = new Image();
-                img.onload = function () {
-                    var pad = 20, headH = 56;
-                    var c = blankCanvas(width + pad * 2, height + headH + pad * 2);
-                    drawImageHeader(c.ctx, title, legend, pad, pad);
-                    c.ctx.drawImage(img, pad, pad + headH, width, height);
-                    resolve(c.canvas);
-                };
+                img.onload = function () { resolve({ img: img, width: width, height: height }); };
                 img.onerror = reject;
                 img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
             });
@@ -710,7 +823,14 @@
             return link;
         }
 
-        return { blankCanvas: blankCanvas, imageActions: imageActions, sectionHead: sectionHead, recapTable: recapTable, chartCanvas: chartCanvas, chartActions: chartActions, slug: slug, exportLink: exportLink };
+        // Tombol salin/unduh yang menyimpan seluruh isi modal (grafik + tabel), bukan grafiknya saja.
+        function modalActions(body, title, subtitle) {
+            var actions = imageActions(function () { return modalCanvas(body, title, subtitle); }, function () { return slug(title + ' ' + subtitle); });
+            actions.classList.add('chart-actions');
+            return actions;
+        }
+
+        return { blankCanvas: blankCanvas, imageActions: imageActions, sectionHead: sectionHead, recapTable: recapTable, chartCanvas: chartCanvas, chartActions: chartActions, modalActions: modalActions, slug: slug, exportLink: exportLink };
     })();
 
     // Temuan Daily Patrol per departemen: kartu ringkas (bar mendatar) + modal perbesar (batang Total/Open/Close + tabel).
@@ -1339,7 +1459,8 @@
             return wrap;
         }
 
-        function openModal(title, subtitle, chart, extra, extraTitle) {
+        // fullImage: tombol salin/unduh menyimpan seluruh isi modal (grafik + tabel), bukan grafiknya saja.
+        function openModal(title, subtitle, chart, extra, extraTitle, fullImage) {
             var modal = document.getElementById('chart-modal');
             var body = document.getElementById('chart-modal-body');
             document.getElementById('chart-modal-title').textContent = title;
@@ -1349,7 +1470,8 @@
             chart.series.forEach(function (s) { var item = html('span'); item.append(swatch(s.color), s.label); legend.appendChild(item); });
             var plot = html('div', 'chart-plot chart-plot-lg');
             plot.innerHTML = '<div class="chart-tip" hidden></div>';
-            body.append(PatrolImage.chartActions(plot, title + ' · ' + subtitle, chart.series), legend, plot);
+            var actions = fullImage ? PatrolImage.modalActions(body, title, subtitle) : PatrolImage.chartActions(plot, title + ' · ' + subtitle, chart.series);
+            body.append(actions, legend, plot);
             body.appendChild(totalsTable(chart));
             if (extra) {
                 var heading = html('h3', 'card-title', extraTitle);
@@ -1521,7 +1643,7 @@
                 var detail = heatTable(accidentYears[year].departments, MONTHS, chart.titles, {
                     series: ACCIDENT_SERIES, unit: __t('kasus'), empty: __t('Belum ada kecelakaan.'),
                 });
-                openModal(__t('Grafik Kecelakaan'), __t('Per bulan · Tahun :tahun', { tahun: year }), chart, detail, __t('Kecelakaan per Departemen'));
+                openModal(__t('Grafik Kecelakaan'), __t('Per bulan · Tahun :tahun', { tahun: year }), chart, detail, __t('Kecelakaan per Departemen'), true);
 
                 var exportLink = PatrolImage.exportLink();
                 exportLink.href = @json(route('sms.dashboard.export.kecelakaan')) + '?' + new URLSearchParams({ year: year });
