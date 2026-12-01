@@ -3,30 +3,36 @@
     Hanya :window batang terbaru yang tampil; panah / slider untuk melihat sebelumnya. Tinggi batang diskalakan oleh script
     terhadap batang yang sedang tampil.
 
-    @var list<array<string, mixed>> $rows dari ResumeTidakHadir
-    @var string $title
-    @var string $area kelas grid-area kartu
-    @var int $urutan urutan animasi kartu (--i)
-    @var int $window jumlah batang yang tampil
-    @var string $catatan keterangan di bawah grafik
-    @var array{name: string, value: string, label: string, options: array<int|string, string|array<string, string>>, hidden: array<string, string>} $filter
-        dropdown periode (options bisa dikelompokkan per optgroup); hidden = filter kartu lain supaya tetap terbawa
+    Dropdown periode memperbarui kartu ini saja lewat route hrms.dashboard.resume (script di dashboard); tanpa script, form
+    biasa memuat ulang dashboard.
+
+    @var array<string, mixed> $resume dari ResumeTidakHadir::build()
+    @var 'harian'|'bulanan' $jenis
 --}}
 @php
     $angka = fn (float|int $value) => number_format($value, 0, ',', '.');
     $kategori = \App\Modules\Hrms\Support\HrmsDashboard::KATEGORI_TIDAK_HADIR;
+    $harian = $jenis === 'harian';
+    $rows = $resume[$jenis];
+    $title = $harian ? __('Resume Harian') : __('Resume Bulanan');
+    $catatan = $harian ? __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).') : __('Total hari-orang tidak hadir per bulan.');
+    // Dropdown: bulan (dikelompokkan per tahun) untuk harian, tahun untuk bulanan; filter kartu lain ikut dikirim supaya tetap terbawa.
+    $filter = $harian
+        ? ['name' => 'bulan', 'value' => $resume['bulan'], 'label' => __('Pilih bulan'), 'options' => $resume['pilihanBulan'], 'hidden' => ['tahun' => $resume['tahun']]]
+        : ['name' => 'tahun', 'value' => $resume['tahun'], 'label' => __('Pilih tahun'),
+            'options' => collect($resume['pilihanTahun'])->mapWithKeys(fn (int $tahun) => [$tahun => (string) $tahun])->all(), 'hidden' => ['bulan' => $resume['bulan']]];
 @endphp
-<div class="card {{ $area }} resume-card" style="--i: {{ $urutan }};" data-resume data-window="{{ $window }}">
+<div class="card {{ $harian ? 'a-manhour' : 'a-telat' }} resume-card" style="--i: {{ $harian ? 2 : 5 }};" data-resume="{{ $jenis }}" data-window="{{ $harian ? 10 : 6 }}">
     <div class="card-head top">
         <div style="min-width: 0;">
             <h2 class="card-title">{{ $title }}</h2>
             <div class="card-sub" data-resume-range>&nbsp;</div>
         </div>
-        <form method="GET" action="{{ route('hrms.dashboard') }}" class="rs-filter">
+        <form method="GET" action="{{ route('hrms.dashboard') }}" class="rs-filter" data-resume-filter="{{ route('hrms.dashboard.resume', ['jenis' => $jenis]) }}">
             @foreach ($filter['hidden'] as $name => $value)
                 <input type="hidden" name="{{ $name }}" value="{{ $value }}">
             @endforeach
-            <select name="{{ $filter['name'] }}" aria-label="{{ $filter['label'] }}" onchange="this.form.submit()">
+            <select name="{{ $filter['name'] }}" aria-label="{{ $filter['label'] }}">
                 @foreach ($filter['options'] as $group => $option)
                     @if (is_array($option))
                         <optgroup label="{{ $group }}">

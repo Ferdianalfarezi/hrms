@@ -449,6 +449,30 @@ class HrmsDashboardTest extends TestCase
             ->assertSee('<input type="hidden" name="tahun" value="2025">', false);
     }
 
+    public function test_kartu_resume_bisa_dimuat_sendiri_untuk_ganti_filter(): void
+    {
+        $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
+        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'S']);          // 0001 belum masuk (1 Okt)
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'S']);          // PWD
+
+        $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/harian?bulan=2026-09&tahun=2026')->assertOk()
+            ->assertSee('Resume Harian')
+            ->assertDontSee('Resume Bulanan')
+            ->assertDontSee('Tren Kehadiran (7 Hari)')
+            ->assertSee('<option value="2026-09" selected', false);
+        $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/bulanan?tahun=2026')->assertOk()
+            ->assertSee('Resume Bulanan')
+            ->assertDontSee('Resume Harian');
+        $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/lainnya')->assertNotFound();
+
+        // Admin Departemen PSD: sakit karyawan PWD tidak ikut dihitung.
+        $deptAdmin = User::factory()->create();
+        $deptAdmin->assignRole('hrms', 'dept_admin', $this->psd->id);
+        $this->actingAs($deptAdmin)->get('/hrms/dashboard/resume/harian?bulan=2026-09')->assertOk()
+            ->assertSee('data-value="0"', false)
+            ->assertDontSee('data-value="1"', false);
+    }
+
     public function test_department_admin_tidak_melihat_tren_kehadiran(): void
     {
         $deptAdmin = User::factory()->create();

@@ -58,6 +58,7 @@
     .resume-card { display: flex; flex-direction: column; }
     .resume-card .card-head { margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .rs-filter { flex: none; }
+    .resume-card.rs-memuat .rs-chart { opacity: .45; transition: opacity .2s; }
     .rs-filter select { padding: 5px 8px; border-radius: 10px; border: 1px solid var(--line); background-color: var(--soft);
                         font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; max-width: 150px; }
     .rs-chart { display: flex; gap: 6px; height: 170px; }
@@ -413,17 +414,12 @@
 
 @section('clock')
     {{-- Kartu "Jam Kerja" diganti resume tidak hadir per hari kerja, bisa dipilih bulannya. --}}
-    @include('hrms.dashboard-resume', ['rows' => $resume['harian'], 'title' => __('Resume Harian'), 'area' => 'a-manhour', 'urutan' => 2, 'window' => 10,
-        'catatan' => __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).'),
-        'filter' => ['name' => 'bulan', 'value' => $resume['bulan'], 'label' => __('Pilih bulan'), 'options' => $resume['pilihanBulan'], 'hidden' => ['tahun' => $resume['tahun']]]])
+    @include('hrms.dashboard-resume', ['resume' => $resume, 'jenis' => 'harian'])
 @endsection
 
 @section('grid-bottom')
     {{-- Resume tidak hadir per bulan, bisa dipilih tahunnya. --}}
-    @include('hrms.dashboard-resume', ['rows' => $resume['bulanan'], 'title' => __('Resume Bulanan'), 'area' => 'a-telat', 'urutan' => 5, 'window' => 6,
-        'catatan' => __('Total hari-orang tidak hadir per bulan.'),
-        'filter' => ['name' => 'tahun', 'value' => $resume['tahun'], 'label' => __('Pilih tahun'),
-            'options' => collect($resume['pilihanTahun'])->mapWithKeys(fn (int $tahun) => [$tahun => (string) $tahun])->all(), 'hidden' => ['bulan' => $resume['bulan']]]])
+    @include('hrms.dashboard-resume', ['resume' => $resume, 'jenis' => 'bulanan'])
 
     {{-- Admin HRMS: angka grafik Laporan Detail hari ini (persen tidak hadir) per shift. --}}
     @if ($persenShift)
@@ -479,9 +475,9 @@
     })();
 
     // Resume harian / bulanan: tampilkan sebagian batang terbaru, panah & slider menggeser periode; tinggi batang diskalakan
-    // terhadap batang yang sedang tampil.
+    // terhadap batang yang sedang tampil. Ganti bulan / tahun hanya memuat ulang kartunya (alamat halaman ikut diperbarui).
     (function () {
-        document.querySelectorAll('[data-resume]').forEach(function (card) {
+        function pasang(card) {
             var kolom = Array.prototype.slice.call(card.querySelectorAll('.rs-col'));
             var chart = card.querySelector('.rs-chart');
             var slider = card.querySelector('[data-resume-slider]');
@@ -523,8 +519,38 @@
                 });
             });
             slider.addEventListener('input', function () { mulai = parseInt(slider.value, 10); tampilkan(); });
-            window.addEventListener('resize', tampilkan);
+            card.resumeTampilkan = tampilkan;
             tampilkan();
+
+            var form = card.querySelector('[data-resume-filter]');
+            var pilihan = form.querySelector('select');
+            pilihan.addEventListener('change', function () {
+                var params = new URLSearchParams(window.location.search);
+                params.set(pilihan.name, pilihan.value);
+                card.classList.add('rs-memuat');
+                pilihan.disabled = true;
+
+                fetch(form.dataset.resumeFilter + '?' + params.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (response) {
+                        if (! response.ok) { throw new Error(response.status); }
+                        return response.text();
+                    })
+                    .then(function (html) {
+                        var wadah = document.createElement('div');
+                        wadah.innerHTML = html.trim();
+                        var baru = wadah.querySelector('[data-resume]');
+                        baru.style.animation = 'none';
+                        card.replaceWith(baru);
+                        pasang(baru);
+                        window.history.replaceState(null, '', window.location.pathname + '?' + params.toString());
+                    })
+                    .catch(function () { pilihan.disabled = false; form.submit(); });
+            });
+        }
+
+        document.querySelectorAll('[data-resume]').forEach(pasang);
+        window.addEventListener('resize', function () {
+            document.querySelectorAll('[data-resume]').forEach(function (card) { card.resumeTampilkan(); });
         });
     })();
 </script>

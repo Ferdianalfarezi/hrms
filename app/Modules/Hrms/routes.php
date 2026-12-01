@@ -16,6 +16,8 @@ use App\Modules\Hrms\Controllers\PenilaianTokenController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', DashboardController::class)->name('dashboard');
+// Kartu resume tidak hadir (harian / bulanan) saja, untuk ganti filter bulan / tahun tanpa memuat ulang dashboard.
+Route::get('dashboard/resume/{jenis}', [DashboardController::class, 'resume'])->whereIn('jenis', ['harian', 'bulanan'])->name('dashboard.resume');
 
 // Tambah/edit/hapus lewat modal di halaman daftar, jadi tidak ada halaman create/edit terpisah.
 Route::resource('departments', DepartmentController::class)->only(['index', 'store', 'update', 'destroy']);

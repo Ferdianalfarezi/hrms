@@ -19,11 +19,13 @@ class ResumeTidakHadir
     /**
      * Grafik harian untuk bulan $bulan (Y-m) dan grafik bulanan untuk tahun $tahun, sampai hari ini.
      * Nilai yang tidak valid, sebelum data pertama, atau di masa depan diganti bulan / tahun ini.
+     * $jenis membatasi grafik yang dihitung (mis. hanya 'harian' saat kartunya diperbarui lewat filter); yang tidak dihitung berisi [].
      *
+     * @param  list<'harian'|'bulanan'>  $jenis
      * @return array{harian: list<array<string, mixed>>, bulanan: list<array<string, mixed>>, bulan: string, tahun: int,
      *     pilihanBulan: array<int, array<string, string>>, pilihanTahun: list<int>}
      */
-    public static function build(Closure $visible, ?string $bulan = null, ?string $tahun = null): array
+    public static function build(Closure $visible, ?string $bulan = null, ?string $tahun = null, array $jenis = ['harian', 'bulanan']): array
     {
         $today = Carbon::today();
         $tahunPertama = self::tahunPertama();
@@ -38,9 +40,11 @@ class ResumeTidakHadir
             ? (int) $tahun
             : $today->year;
 
-        $harian = self::perHari($visible, $awalBulan, min($awalBulan->copy()->endOfMonth()->startOfDay(), $today));
+        $harian = in_array('harian', $jenis, true)
+            ? self::perHari($visible, $awalBulan, min($awalBulan->copy()->endOfMonth()->startOfDay(), $today))
+            : collect();
         $awalTahun = Carbon::create($tahun);
-        $bulanan = self::perHari($visible, $awalTahun, min($awalTahun->copy()->endOfYear()->startOfDay(), $today))
+        $bulanan = ! in_array('bulanan', $jenis, true) ? collect() : self::perHari($visible, $awalTahun, min($awalTahun->copy()->endOfYear()->startOfDay(), $today))
             ->groupBy(fn (array $hari) => substr($hari['key'], 0, 7))
             ->map(function (Collection $hari, string $bulan) use ($today) {
                 $tanggal = Carbon::parse($bulan.'-01');
