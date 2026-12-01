@@ -73,6 +73,8 @@
     .rs-col small { font-size: 10px; color: var(--faint); line-height: 1.2; text-align: center; white-space: nowrap; }
     .rs-col small b { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
     .rs-col.current small, .rs-col.current small b { color: var(--primary); }
+    /* Hari kerja bulan sebelumnya (pengisi awal bulan) tampil samar. */
+    .rs-col.luar { opacity: .4; }
     .rs-nav { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
     .rs-nav[hidden] { display: none; }
     .rs-nav .mini-btn { width: 28px; height: 28px; flex: none; cursor: pointer; }

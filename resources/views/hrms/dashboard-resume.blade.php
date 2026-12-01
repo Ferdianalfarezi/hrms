@@ -14,6 +14,7 @@
     $kategori = \App\Modules\Hrms\Support\HrmsDashboard::KATEGORI_TIDAK_HADIR;
     $harian = $jenis === 'harian';
     $rows = $resume[$jenis];
+    $window = $harian ? \App\Modules\Hrms\Support\ResumeTidakHadir::BATANG_HARIAN : \App\Modules\Hrms\Support\ResumeTidakHadir::BATANG_BULANAN;
     $title = $harian ? __('Resume Harian') : __('Resume Bulanan');
     $catatan = $harian ? __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).') : __('Total hari-orang tidak hadir per bulan.');
     // Dropdown: bulan (dikelompokkan per tahun) untuk harian, tahun untuk bulanan; filter kartu lain ikut dikirim supaya tetap terbawa.
@@ -22,7 +23,7 @@
         : ['name' => 'tahun', 'value' => $resume['tahun'], 'label' => __('Pilih tahun'),
             'options' => collect($resume['pilihanTahun'])->mapWithKeys(fn (int $tahun) => [$tahun => (string) $tahun])->all(), 'hidden' => ['bulan' => $resume['bulan']]];
 @endphp
-<div class="card {{ $harian ? 'a-manhour' : 'a-telat' }} resume-card" style="--i: {{ $harian ? 2 : 5 }};" data-resume="{{ $jenis }}" data-window="{{ $harian ? 10 : 6 }}">
+<div class="card {{ $harian ? 'a-manhour' : 'a-telat' }} resume-card" style="--i: {{ $harian ? 2 : 5 }};" data-resume="{{ $jenis }}" data-window="{{ $window }}">
     <div class="card-head top">
         <div style="min-width: 0;">
             <h2 class="card-title">{{ $title }}</h2>
@@ -51,7 +52,7 @@
 
     <div class="rs-chart" role="img" aria-label="{{ __(':judul: jumlah tidak hadir per kategori.', ['judul' => $title]) }}">
         @foreach ($rows as $row)
-            <div @class(['rs-col', 'current' => $row['current']]) data-short="{{ $row['label'] }} {{ $row['sub'] }}"
+            <div @class(['rs-col', 'current' => $row['current'], 'luar' => $row['luarBulan'] ?? false]) data-short="{{ $row['pendek'] }}"
                  title="{{ $row['title'] }}&#10;{{ __('Tidak hadir') }}: {{ $angka($row['tidakHadir']) }}&#10;{{ collect($row['perKategori'])->map(fn ($jumlah, $kode) => __($kategori[$kode]['label']).': '.$angka($jumlah))->join("\n") }}">
                 <div class="rs-bar">
                     <em>{{ $angka($row['tidakHadir']) }}</em>

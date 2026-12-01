@@ -16,6 +16,12 @@ use Illuminate\Support\Collection;
  */
 class ResumeTidakHadir
 {
+    /** Jumlah batang yang tampil sekaligus di grafik harian. */
+    public const BATANG_HARIAN = 10;
+
+    /** Jumlah batang yang tampil sekaligus di grafik bulanan. */
+    public const BATANG_BULANAN = 6;
+
     /**
      * Grafik harian untuk bulan $bulan (Y-m) dan grafik bulanan untuk tahun $tahun, sampai hari ini.
      * Nilai yang tidak valid, sebelum data pertama, atau di masa depan diganti bulan / tahun ini.
@@ -40,9 +46,7 @@ class ResumeTidakHadir
             ? (int) $tahun
             : $today->year;
 
-        $harian = in_array('harian', $jenis, true)
-            ? self::perHari($visible, $awalBulan, min($awalBulan->copy()->endOfMonth()->startOfDay(), $today))
-            : collect();
+        $harian = in_array('harian', $jenis, true) ? self::harian($visible, $awalBulan, $today) : collect();
         $awalTahun = Carbon::create($tahun);
         $bulanan = ! in_array('bulanan', $jenis, true) ? collect() : self::perHari($visible, $awalTahun, min($awalTahun->copy()->endOfYear()->startOfDay(), $today))
             ->groupBy(fn (array $hari) => substr($hari['key'], 0, 7))
@@ -54,6 +58,7 @@ class ResumeTidakHadir
                     $tanggal->translatedFormat('M'),
                     $tanggal->translatedFormat('Y'),
                     $tanggal->translatedFormat('F Y'),
+                    $tanggal->translatedFormat('M Y'),
                     $tanggal->isSameMonth($today),
                     $hari->sum('total'),
                     collect(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR))
@@ -78,6 +83,30 @@ class ResumeTidakHadir
             'pilihanBulan' => $pilihanBulan,
             'pilihanTahun' => $pilihanTahun,
         ];
+    }
+
+    /**
+     * Hari kerja bulan $awalBulan sampai hari ini. Kalau kurang dari BATANG_HARIAN (mis. awal bulan), ditambah hari kerja
+     * terakhir bulan sebelumnya ('luarBulan' => true, tampil samar) supaya grafiknya tetap penuh.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private static function harian(Closure $visible, Carbon $awalBulan, Carbon $today): Collection
+    {
+        $sampai = min($awalBulan->copy()->endOfMonth()->startOfDay(), $today);
+        $mulai = $awalBulan->copy();
+        $jumlah = 0;
+        for ($day = $awalBulan->copy(); $day->lte($sampai); $day->addDay()) {
+            $jumlah += $day->isWeekday() ? 1 : 0;
+        }
+        for (; $jumlah < self::BATANG_HARIAN; $jumlah++) {
+            $mulai->subWeekday();
+        }
+
+        $awal = $awalBulan->toDateString();
+
+        return self::perHari($visible, $mulai, $sampai)
+            ->map(fn (array $hari) => [...$hari, 'luarBulan' => $hari['key'] < $awal]);
     }
 
     /**
@@ -138,6 +167,7 @@ class ResumeTidakHadir
                 $day->translatedFormat('d'),
                 $day->translatedFormat('D'),
                 $day->translatedFormat('D, d M Y'),
+                $day->translatedFormat('d M'),
                 $day->isToday(),
                 count(array_filter($masuk, fn (string $tanggalMasuk) => $tanggalMasuk <= $tanggal)),
                 collect(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR))
@@ -153,15 +183,16 @@ class ResumeTidakHadir
      *
      * @param  int  $total  jumlah karyawan (per bulan: hari-orang)
      * @param  array<string, int>  $perKategori  kategori KATEGORI_TIDAK_HADIR => jumlah
-     * @return array{key: string, label: string, sub: string, title: string, current: bool, total: int, perKategori: array<string, int>, tidakHadir: int}
+     * @return array{key: string, label: string, sub: string, title: string, pendek: string, current: bool, total: int, perKategori: array<string, int>, tidakHadir: int}
      */
-    private static function baris(string $key, string $label, string $sub, string $title, bool $current, int $total, array $perKategori): array
+    private static function baris(string $key, string $label, string $sub, string $title, string $pendek, bool $current, int $total, array $perKategori): array
     {
         return [
             'key' => $key,
             'label' => $label,
             'sub' => $sub,
             'title' => $title,
+            'pendek' => $pendek,
             'current' => $current,
             'total' => $total,
             'perKategori' => $perKategori,

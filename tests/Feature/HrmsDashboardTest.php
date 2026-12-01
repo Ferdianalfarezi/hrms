@@ -449,6 +449,25 @@ class HrmsDashboardTest extends TestCase
             ->assertSee('<input type="hidden" name="tahun" value="2025">', false);
     }
 
+    public function test_awal_bulan_resume_harian_diisi_hari_kerja_bulan_sebelumnya(): void
+    {
+        // Jumat 2 Okt: baru 2 hari kerja di Oktober, jadi ditambah 8 hari kerja terakhir September (21 - 30 Sep).
+        Carbon::setTestNow('2026-10-02 10:00:00');
+        Absensi::create(['karyawan_id' => Karyawan::where('nik', '0003')->value('id'), 'tanggal' => '2026-09-30', 'kode' => 'S']);
+
+        $harian = HrmsDashboard::build($this->hrmsAdmin())['resume']['harian'];
+
+        $this->assertCount(10, $harian);
+        $this->assertSame(['2026-09-21', '2026-10-02'], [$harian[0]['key'], last($harian)['key']]);
+        $this->assertSame([...array_fill(0, 8, true), false, false], array_column($harian, 'luarBulan'));
+        $this->assertSame(1, $harian[7]['tidakHadir']);
+        $this->assertSame(['21 Sep', '02 Okt'], [$harian[0]['pendek'], last($harian)['pendek']]);
+
+        // Bulan yang sudah punya 10 hari kerja atau lebih tidak ditambah.
+        Carbon::setTestNow('2026-10-15 10:00:00');
+        $this->assertSame([], array_filter(array_column(HrmsDashboard::build($this->hrmsAdmin())['resume']['harian'], 'luarBulan')));
+    }
+
     public function test_kartu_resume_bisa_dimuat_sendiri_untuk_ganti_filter(): void
     {
         $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
