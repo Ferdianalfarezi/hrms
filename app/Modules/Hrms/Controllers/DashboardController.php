@@ -11,6 +11,10 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        return view('hrms.dashboard', HrmsDashboard::build($request->user()));
+        // Filter grafik resume: ?bulan=Y-m untuk resume harian, ?tahun=Y untuk resume bulanan (nilai tidak valid = bulan / tahun ini).
+        $bulan = $request->query('bulan');
+        $tahun = $request->query('tahun');
+
+        return view('hrms.dashboard', HrmsDashboard::build($request->user(), is_string($bulan) ? $bulan : null, is_string($tahun) ? $tahun : null));
     }
 }

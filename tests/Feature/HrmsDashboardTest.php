@@ -393,29 +393,60 @@ class HrmsDashboardTest extends TestCase
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-10', 'kode' => 'S']);                       // Sabtu, tidak dihitung
         AbsensiMesin::create(['tanggal' => '2026-10-12', 'nik' => '0004']);                                               // Alpa
 
+        // Bawaan: harian = bulan ini sampai hari ini, bulanan = tahun ini sampai bulan ini.
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
         $harian = collect($resume['harian'])->keyBy('key');
         $bulanan = collect($resume['bulanan'])->keyBy('key');
 
-        // 12 bulan sampai bulan ini, hanya hari kerja (Senin - Jumat) sampai hari ini.
-        $this->assertCount(12, $resume['bulanan']);
-        $this->assertSame(['2025-11', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
+        $this->assertSame(['2026-10', 2026], [$resume['bulan'], $resume['tahun']]);
+        $this->assertSame(['2026-10-01', '2026-10-15'], [$resume['harian'][0]['key'], last($resume['harian'])['key']]);
         $this->assertFalse($harian->has('2026-10-10'));
-        $this->assertSame('2026-10-15', last($resume['harian'])['key']);
         $this->assertTrue(last($resume['harian'])['current']);
-
-        $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 0], $harian['2026-09-30']['perKategori']);
-        $this->assertSame(3, $harian['2026-09-30']['total']);
         $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 1], $harian['2026-10-12']['perKategori']);
         $this->assertSame(1, $harian['2026-10-13']['tidakHadir']);
 
+        $this->assertSame(['2026-01', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
         // Oktober: 11 hari kerja x 4 orang = 44 hari-orang, 1 Alpa + 1 cuti.
         $oktober = $bulanan['2026-10'];
         $this->assertTrue($oktober['current']);
         $this->assertSame(44, $oktober['total']);
         $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 1], $oktober['perKategori']);
-        $this->assertSame(2, $oktober['tidakHadir']);
         $this->assertSame(1, $bulanan['2026-09']['tidakHadir']);
+    }
+
+    public function test_resume_bisa_difilter_bulan_dan_tahun(): void
+    {
+        $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2025-03-03', 'kode' => 'S']);
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'I']);
+        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'I']);                       // 0001 belum masuk (1 Okt)
+
+        $resume = HrmsDashboard::build($this->hrmsAdmin(), '2026-09', '2025')['resume'];
+        $harian = collect($resume['harian'])->keyBy('key');
+
+        // September penuh (22 hari kerja); 30 Sep: 3 orang yang sudah masuk, 1 izin.
+        $this->assertCount(22, $resume['harian']);
+        $this->assertSame(['S' => 0, 'I' => 1, 'CT' => 0, 'WFH' => 0, 'Alpa' => 0], $harian['2026-09-30']['perKategori']);
+        $this->assertSame(3, $harian['2026-09-30']['total']);
+        $this->assertFalse($harian['2026-09-30']['current']);
+
+        // 2025: 12 bulan penuh.
+        $this->assertCount(12, $resume['bulanan']);
+        $this->assertSame(1, collect($resume['bulanan'])->keyBy('key')['2025-03']['tidakHadir']);
+        $this->assertSame([2026, 2025], $resume['pilihanTahun']);
+        $this->assertSame(['2026-10', '2026-01'], [array_key_first($resume['pilihanBulan'][2026]), array_key_last($resume['pilihanBulan'][2026])]);
+
+        // Bulan di masa depan, tahun sebelum data pertama, atau format salah = bulan / tahun ini.
+        foreach ([['2026-11', '2024'], ['2026-13', 'abc'], ['2024-05', '2027']] as [$bulan, $tahun]) {
+            $fallback = HrmsDashboard::build($this->hrmsAdmin(), $bulan, $tahun)['resume'];
+            $this->assertSame(['2026-10', 2026], [$fallback['bulan'], $fallback['tahun']]);
+        }
+
+        $this->actingAs($this->hrmsAdmin())->get('/hrms?bulan=2026-09&tahun=2025&bulan[]=x')->assertOk();
+        $this->actingAs($this->hrmsAdmin())->get('/hrms?bulan=2026-09&tahun=2025')->assertOk()
+            ->assertSee('<option value="2026-09" selected', false)
+            ->assertSee('<option value="2025" selected', false)
+            ->assertSee('<input type="hidden" name="tahun" value="2025">', false);
     }
 
     public function test_department_admin_tidak_melihat_tren_kehadiran(): void

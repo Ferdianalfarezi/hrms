@@ -9,6 +9,8 @@
     @var int $urutan urutan animasi kartu (--i)
     @var int $window jumlah batang yang tampil
     @var string $catatan keterangan di bawah grafik
+    @var array{name: string, value: string, label: string, options: array<int|string, string|array<string, string>>, hidden: array<string, string>} $filter
+        dropdown periode (options bisa dikelompokkan per optgroup); hidden = filter kartu lain supaya tetap terbawa
 --}}
 @php
     $angka = fn (float|int $value) => number_format($value, 0, ',', '.');
@@ -20,6 +22,25 @@
             <h2 class="card-title">{{ $title }}</h2>
             <div class="card-sub" data-resume-range>&nbsp;</div>
         </div>
+        <form method="GET" action="{{ route('hrms.dashboard') }}" class="rs-filter">
+            @foreach ($filter['hidden'] as $name => $value)
+                <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+            @endforeach
+            <select name="{{ $filter['name'] }}" aria-label="{{ $filter['label'] }}" onchange="this.form.submit()">
+                @foreach ($filter['options'] as $group => $option)
+                    @if (is_array($option))
+                        <optgroup label="{{ $group }}">
+                            @foreach ($option as $value => $label)
+                                <option value="{{ $value }}" @selected((string) $value === (string) $filter['value'])>{{ $label }}</option>
+                            @endforeach
+                        </optgroup>
+                    @else
+                        <option value="{{ $group }}" @selected((string) $group === (string) $filter['value'])>{{ $option }}</option>
+                    @endif
+                @endforeach
+            </select>
+            <noscript><button type="submit" class="mini-btn">{{ __('Tampilkan') }}</button></noscript>
+        </form>
     </div>
 
     <div class="rs-chart" role="img" aria-label="{{ __(':judul: jumlah tidak hadir per kategori.', ['judul' => $title]) }}">

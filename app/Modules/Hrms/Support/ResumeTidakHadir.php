@@ -3,32 +3,46 @@
 namespace App\Modules\Hrms\Support;
 
 use App\Modules\Hrms\Models\Absensi;
+use App\Modules\Hrms\Models\AbsensiMesin;
 use App\Modules\Hrms\Models\Karyawan;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Resume karyawan tidak hadir per kategori (Sakit, Izin, Cuti, WFH, Alpa) per hari kerja (Senin - Jumat) dan per bulan,
+ * Resume karyawan tidak hadir per kategori (Sakit, Izin, Cuti, WFH, Alpa) per hari kerja (Senin - Jumat) dalam satu bulan dan per bulan dalam satu tahun,
  * untuk grafik batang di dashboard HRMS. Tidak hadir = kode tidak hadir dari admin, atau tidak absen di mesin dan
  * belum ada keterangan (Alpa). Hanya karyawan yang sudah masuk pada tanggal itu yang dihitung.
  */
 class ResumeTidakHadir
 {
-    /** Jumlah bulan yang dihitung, termasuk bulan ini. */
-    public const JUMLAH_BULAN = 12;
-
     /**
-     * @return array{harian: list<array<string, mixed>>, bulanan: list<array<string, mixed>>}
+     * Grafik harian untuk bulan $bulan (Y-m) dan grafik bulanan untuk tahun $tahun, sampai hari ini.
+     * Nilai yang tidak valid, sebelum data pertama, atau di masa depan diganti bulan / tahun ini.
+     *
+     * @return array{harian: list<array<string, mixed>>, bulanan: list<array<string, mixed>>, bulan: string, tahun: int,
+     *     pilihanBulan: array<int, array<string, string>>, pilihanTahun: list<int>}
      */
-    public static function build(Closure $visible, ?Carbon $sampai = null): array
+    public static function build(Closure $visible, ?string $bulan = null, ?string $tahun = null): array
     {
-        $sampai = ($sampai ?? Carbon::today())->copy()->startOfDay();
-        $mulai = $sampai->copy()->startOfMonth()->subMonthsNoOverflow(self::JUMLAH_BULAN - 1);
-        $harian = self::perHari($visible, $mulai, $sampai);
+        $today = Carbon::today();
+        $tahunPertama = self::tahunPertama();
 
-        $bulanan = $harian->groupBy(fn (array $hari) => substr($hari['key'], 0, 7))
-            ->map(function (Collection $hari, string $bulan) use ($sampai) {
+        $awalBulan = $bulan !== null && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $bulan) === 1
+            ? Carbon::createFromFormat('!Y-m', $bulan)
+            : null;
+        if ($awalBulan === null || $awalBulan->year < $tahunPertama || $awalBulan->gt($today)) {
+            $awalBulan = $today->copy()->startOfMonth();
+        }
+        $tahun = $tahun !== null && ctype_digit($tahun) && (int) $tahun >= $tahunPertama && (int) $tahun <= $today->year
+            ? (int) $tahun
+            : $today->year;
+
+        $harian = self::perHari($visible, $awalBulan, min($awalBulan->copy()->endOfMonth()->startOfDay(), $today));
+        $awalTahun = Carbon::create($tahun);
+        $bulanan = self::perHari($visible, $awalTahun, min($awalTahun->copy()->endOfYear()->startOfDay(), $today))
+            ->groupBy(fn (array $hari) => substr($hari['key'], 0, 7))
+            ->map(function (Collection $hari, string $bulan) use ($today) {
                 $tanggal = Carbon::parse($bulan.'-01');
 
                 return self::baris(
@@ -36,14 +50,40 @@ class ResumeTidakHadir
                     $tanggal->translatedFormat('M'),
                     $tanggal->translatedFormat('Y'),
                     $tanggal->translatedFormat('F Y'),
-                    $tanggal->isSameMonth($sampai),
+                    $tanggal->isSameMonth($today),
                     $hari->sum('total'),
                     collect(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR))
                         ->mapWithKeys(fn (string $kategori) => [$kategori => $hari->sum(fn (array $row) => $row['perKategori'][$kategori])])->all(),
                 );
             })->values();
 
-        return ['harian' => $harian->all(), 'bulanan' => $bulanan->all()];
+        $pilihanTahun = range($today->year, $tahunPertama);
+        $pilihanBulan = [];
+        foreach ($pilihanTahun as $tahunPilihan) {
+            for ($nomor = $tahunPilihan === $today->year ? $today->month : 12; $nomor >= 1; $nomor--) {
+                $tanggal = Carbon::create($tahunPilihan, $nomor);
+                $pilihanBulan[$tahunPilihan][$tanggal->format('Y-m')] = $tanggal->translatedFormat('F Y');
+            }
+        }
+
+        return [
+            'harian' => $harian->all(),
+            'bulanan' => $bulanan->all(),
+            'bulan' => $awalBulan->format('Y-m'),
+            'tahun' => $tahun,
+            'pilihanBulan' => $pilihanBulan,
+            'pilihanTahun' => $pilihanTahun,
+        ];
+    }
+
+    /**
+     * Tahun data absensi paling awal (kode dari admin atau data mesin absen); tanpa data = tahun ini.
+     */
+    private static function tahunPertama(): int
+    {
+        $pertama = collect([Absensi::min('tanggal'), AbsensiMesin::min('tanggal')])->filter()->min();
+
+        return $pertama !== null ? min(Carbon::parse($pertama)->year, Carbon::today()->year) : Carbon::today()->year;
     }
 
     /**
@@ -94,7 +134,7 @@ class ResumeTidakHadir
                 $day->translatedFormat('d'),
                 $day->translatedFormat('D'),
                 $day->translatedFormat('D, d M Y'),
-                $day->isSameDay($sampai),
+                $day->isToday(),
                 count(array_filter($masuk, fn (string $tanggalMasuk) => $tanggalMasuk <= $tanggal)),
                 collect(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR))
                     ->mapWithKeys(fn (string $kategori) => [$kategori => (int) ($jumlah[$tanggal][$kategori] ?? 0)])->all(),

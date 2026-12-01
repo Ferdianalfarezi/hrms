@@ -1370,5 +1370,8 @@
     "Geser periode": "期間をスライド",
     "Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).": "営業日（月～金）ごとの欠勤者数。",
     "Total hari-orang tidak hadir per bulan.": "月ごとの欠勤人日の合計。",
-    ":judul: jumlah tidak hadir per kategori.": ":judul：区分別の欠勤数。"
+    ":judul: jumlah tidak hadir per kategori.": ":judul：区分別の欠勤数。",
+    "Pilih bulan": "月を選択",
+    "Pilih tahun": "年を選択",
+    "Tampilkan": "表示"
 }

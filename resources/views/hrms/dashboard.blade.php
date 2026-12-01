@@ -56,7 +56,10 @@
 
     /* Resume harian / bulanan: batang tidak hadir per kategori; sebagian batang tampil, sisanya lewat panah / slider. */
     .resume-card { display: flex; flex-direction: column; }
-    .resume-card .card-head { margin-bottom: 8px; }
+    .resume-card .card-head { margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+    .rs-filter { flex: none; }
+    .rs-filter select { padding: 5px 8px; border-radius: 10px; border: 1px solid var(--line); background-color: var(--soft);
+                        font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; max-width: 150px; }
     .rs-chart { display: flex; gap: 6px; height: 170px; }
     .rs-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .rs-col[hidden] { display: none; }
@@ -409,15 +412,18 @@
 @endif
 
 @section('clock')
-    {{-- Kartu "Jam Kerja" diganti resume tidak hadir per hari kerja. --}}
+    {{-- Kartu "Jam Kerja" diganti resume tidak hadir per hari kerja, bisa dipilih bulannya. --}}
     @include('hrms.dashboard-resume', ['rows' => $resume['harian'], 'title' => __('Resume Harian'), 'area' => 'a-manhour', 'urutan' => 2, 'window' => 10,
-        'catatan' => __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).')])
+        'catatan' => __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).'),
+        'filter' => ['name' => 'bulan', 'value' => $resume['bulan'], 'label' => __('Pilih bulan'), 'options' => $resume['pilihanBulan'], 'hidden' => ['tahun' => $resume['tahun']]]])
 @endsection
 
 @section('grid-bottom')
-    {{-- Resume tidak hadir per bulan. --}}
+    {{-- Resume tidak hadir per bulan, bisa dipilih tahunnya. --}}
     @include('hrms.dashboard-resume', ['rows' => $resume['bulanan'], 'title' => __('Resume Bulanan'), 'area' => 'a-telat', 'urutan' => 5, 'window' => 6,
-        'catatan' => __('Total hari-orang tidak hadir per bulan.')])
+        'catatan' => __('Total hari-orang tidak hadir per bulan.'),
+        'filter' => ['name' => 'tahun', 'value' => $resume['tahun'], 'label' => __('Pilih tahun'),
+            'options' => collect($resume['pilihanTahun'])->mapWithKeys(fn (int $tahun) => [$tahun => (string) $tahun])->all(), 'hidden' => ['bulan' => $resume['bulan']]]])
 
     {{-- Admin HRMS: angka grafik Laporan Detail hari ini (persen tidak hadir) per shift. --}}
     @if ($persenShift)
