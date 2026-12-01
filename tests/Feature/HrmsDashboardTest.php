@@ -225,20 +225,7 @@ class HrmsDashboardTest extends TestCase
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-15', 'kode' => 'DT<']);              // otomatis 30 menit
         AbsensiMesin::create(['tanggal' => '2026-10-15', 'nik' => '0004']);                                      // belum ada keterangan
 
-        $dashboard = HrmsDashboard::build($this->hrmsAdmin());
-        $hariIni = $dashboard['hariIni'];
-        $resumeHariIni = last($dashboard['resume']['harian']);
-
-        // 4 orang x 8 jam = 32; hilang 2 x 8 jam tidak hadir + 75 menit terlambat.
-        $this->assertSame('2026-10-15', $resumeHariIni['key']);
-        $this->assertTrue($resumeHariIni['current']);
-        $this->assertSame(32, $resumeHariIni['tersedia']);
-        $this->assertEqualsWithDelta(14.75, $resumeHariIni['efektif'], 0.001);
-        $this->assertEqualsWithDelta(46.0, $resumeHariIni['persen'], 0.001);
-
-        $this->assertSame(2, $resumeHariIni['orangTelat']);
-        $this->assertSame(75, $resumeHariIni['menitTerlambat']);
-        $this->assertSame(['DT<' => 1, 'DT>' => 1, 'PC<' => 0, 'PC>' => 0], $resumeHariIni['telat']);
+        $hariIni = HrmsDashboard::build($this->hrmsAdmin())['hariIni'];
 
         // Karyawan tanpa grup (0004) tidak dihitung di shift mana pun.
         $this->assertSame(['Shift 1 · Pagi · 15 Okt' => 2, 'Shift 2 · Malam · 14 Okt' => 1], array_column($hariIni['perShift'], 'total', 'label'));
@@ -396,28 +383,15 @@ class HrmsDashboardTest extends TestCase
         $this->actingAs($deptAdmin)->get('/hrms')->assertOk()->assertDontSee('Tidak Hadir per Shift');
     }
 
-    public function test_man_hour_dikurangi_menit_pulang_cepat(): void
-    {
-        $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
-        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-10-15', 'kode' => 'PC>', 'menit_terlambat' => 90]);
-        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-15', 'kode' => 'PC<']);                   // otomatis 30 menit
-
-        $manHour = last(HrmsDashboard::build($this->hrmsAdmin())['resume']['harian']);
-
-        // 4 x 8 jam = 32, hilang 2 jam pulang cepat.
-        $this->assertEqualsWithDelta(30.0, $manHour['efektif'], 0.001);
-        $this->assertSame(['Tidak hadir' => 0, 'Terlambat' => 0, 'Pulang cepat' => 2], array_map('intval', array_column($manHour['hilang'], 'jam', 'label')));
-    }
-
-    public function test_resume_man_hour_dan_keterlambatan_per_hari_kerja_dan_per_bulan(): void
+    public function test_resume_tidak_hadir_per_kategori_per_hari_kerja_dan_per_bulan(): void
     {
         $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'S']);
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-29', 'kode' => 'WFH']);                     // WFH tetap bekerja
-        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-13', 'kode' => 'DT>', 'menit_terlambat' => 60]);
-        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-14', 'kode' => 'PC<']);                    // otomatis 30 menit
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-10', 'kode' => 'DT<']);                    // Sabtu, tidak dihitung
-        AbsensiMesin::create(['tanggal' => '2026-10-12', 'nik' => '0004']);                                              // Alpa
+        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'I']);                       // 0001 belum masuk (1 Okt)
+        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-13', 'kode' => 'CK']);                      // cuti
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-13', 'kode' => 'DT>', 'menit_terlambat' => 60]); // terlambat tetap hadir
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-10', 'kode' => 'S']);                       // Sabtu, tidak dihitung
+        AbsensiMesin::create(['tanggal' => '2026-10-12', 'nik' => '0004']);                                               // Alpa
 
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
         $harian = collect($resume['harian'])->keyBy('key');
@@ -428,23 +402,20 @@ class HrmsDashboardTest extends TestCase
         $this->assertSame(['2025-11', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
         $this->assertFalse($harian->has('2026-10-10'));
         $this->assertSame('2026-10-15', last($resume['harian'])['key']);
+        $this->assertTrue(last($resume['harian'])['current']);
 
-        // 30 Sep: 0001 belum masuk (masuk 1 Okt), jadi 3 orang x 8 jam; 1 sakit.
-        $this->assertSame(24, $harian['2026-09-30']['tersedia']);
-        $this->assertEqualsWithDelta(16.0, $harian['2026-09-30']['efektif'], 0.001);
-        $this->assertSame(24, $harian['2026-09-29']['tersedia'] - $harian['2026-09-29']['jamTidakHadir']);
-        $this->assertSame(8, $harian['2026-10-12']['jamTidakHadir']);
-        $this->assertSame(['DT<' => 0, 'DT>' => 1, 'PC<' => 0, 'PC>' => 0], $harian['2026-10-13']['telat']);
-        $this->assertSame(30, $harian['2026-10-14']['menitPulangCepat']);
+        $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 0], $harian['2026-09-30']['perKategori']);
+        $this->assertSame(3, $harian['2026-09-30']['total']);
+        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 1], $harian['2026-10-12']['perKategori']);
+        $this->assertSame(1, $harian['2026-10-13']['tidakHadir']);
 
-        // Oktober: 11 hari kerja x 4 orang x 8 jam; hilang 8 jam Alpa + 60 menit terlambat + 30 menit pulang cepat.
+        // Oktober: 11 hari kerja x 4 orang = 44 hari-orang, 1 Alpa + 1 cuti.
         $oktober = $bulanan['2026-10'];
         $this->assertTrue($oktober['current']);
-        $this->assertSame(352, $oktober['tersedia']);
-        $this->assertEqualsWithDelta(342.5, $oktober['efektif'], 0.001);
-        $this->assertSame(2, $oktober['orangTelat']);
-        $this->assertSame(['DT<' => 0, 'DT>' => 1, 'PC<' => 1, 'PC>' => 0], $oktober['telat']);
-        $this->assertSame(8, $bulanan['2026-09']['jamTidakHadir']);
+        $this->assertSame(44, $oktober['total']);
+        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 1], $oktober['perKategori']);
+        $this->assertSame(2, $oktober['tidakHadir']);
+        $this->assertSame(1, $bulanan['2026-09']['tidakHadir']);
     }
 
     public function test_department_admin_tidak_melihat_tren_kehadiran(): void

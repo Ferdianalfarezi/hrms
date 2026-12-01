@@ -54,10 +54,9 @@
     .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .card-head.top { align-items: flex-start; }
 
-    /* Resume harian / bulanan: batang man-hour (jam hilang) atau keterlambatan; sebagian batang tampil, sisanya lewat panah / slider. */
+    /* Resume harian / bulanan: batang tidak hadir per kategori; sebagian batang tampil, sisanya lewat panah / slider. */
     .resume-card { display: flex; flex-direction: column; }
-    .resume-card .card-head { flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-    .resume-card[data-aktif="manhour"] [data-isi="telat"], .resume-card[data-aktif="telat"] [data-isi="manhour"] { display: none; }
+    .resume-card .card-head { margin-bottom: 8px; }
     .rs-chart { display: flex; gap: 6px; height: 170px; }
     .rs-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .rs-col[hidden] { display: none; }
@@ -410,13 +409,15 @@
 @endif
 
 @section('clock')
-    {{-- Kartu "Jam Kerja" diganti resume man-hour & keterlambatan per hari kerja. --}}
-    @include('hrms.dashboard-resume', ['rows' => $resume['harian'], 'title' => __('Resume Harian'), 'area' => 'a-manhour', 'urutan' => 2, 'window' => 10])
+    {{-- Kartu "Jam Kerja" diganti resume tidak hadir per hari kerja. --}}
+    @include('hrms.dashboard-resume', ['rows' => $resume['harian'], 'title' => __('Resume Harian'), 'area' => 'a-manhour', 'urutan' => 2, 'window' => 10,
+        'catatan' => __('Jumlah karyawan tidak hadir per hari kerja (Senin - Jumat).')])
 @endsection
 
 @section('grid-bottom')
-    {{-- Resume man-hour & keterlambatan per bulan. --}}
-    @include('hrms.dashboard-resume', ['rows' => $resume['bulanan'], 'title' => __('Resume Bulanan'), 'area' => 'a-telat', 'urutan' => 5, 'window' => 6])
+    {{-- Resume tidak hadir per bulan. --}}
+    @include('hrms.dashboard-resume', ['rows' => $resume['bulanan'], 'title' => __('Resume Bulanan'), 'area' => 'a-telat', 'urutan' => 5, 'window' => 6,
+        'catatan' => __('Total hari-orang tidak hadir per bulan.')])
 
     {{-- Admin HRMS: angka grafik Laporan Detail hari ini (persen tidak hadir) per shift. --}}
     @if ($persenShift)
@@ -494,13 +495,11 @@
                 var tampil = kolom.slice(mulai, mulai + jendela);
 
                 kolom.forEach(function (col, index) { col.hidden = index < mulai || index >= mulai + jendela; });
-                ['manhour', 'telat'].forEach(function (isi) {
-                    var stacks = tampil.map(function (col) { return col.querySelector('[data-isi="' + isi + '"] .stack'); });
-                    var maks = Math.max.apply(null, stacks.map(function (stack) { return parseFloat(stack.dataset.value) || 0; }).concat([0]));
-                    stacks.forEach(function (stack) {
-                        var nilai = parseFloat(stack.dataset.value) || 0;
-                        stack.style.height = nilai > 0 && maks > 0 ? 'calc((100% - 14px) * ' + Math.max(nilai / maks, 0.03) + ')' : '0';
-                    });
+                var stacks = tampil.map(function (col) { return col.querySelector('.stack'); });
+                var maks = Math.max.apply(null, stacks.map(function (stack) { return parseFloat(stack.dataset.value) || 0; }).concat([0]));
+                stacks.forEach(function (stack) {
+                    var nilai = parseFloat(stack.dataset.value) || 0;
+                    stack.style.height = nilai > 0 && maks > 0 ? 'calc((100% - 14px) * ' + Math.max(nilai / maks, 0.03) + ')' : '0';
                 });
 
                 nav.hidden = batas === 0;
@@ -518,12 +517,6 @@
                 });
             });
             slider.addEventListener('input', function () { mulai = parseInt(slider.value, 10); tampilkan(); });
-            card.querySelectorAll('[data-view]').forEach(function (button) {
-                button.addEventListener('click', function () {
-                    card.dataset.aktif = button.dataset.view;
-                    card.querySelectorAll('[data-view]').forEach(function (lain) { lain.setAttribute('aria-selected', lain === button ? 'true' : 'false'); });
-                });
-            });
             window.addEventListener('resize', tampilkan);
             tampilkan();
         });

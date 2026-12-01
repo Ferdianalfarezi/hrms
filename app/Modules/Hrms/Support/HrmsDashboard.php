@@ -24,7 +24,7 @@ class HrmsDashboard
      *
      * @var array<string, array{label: string, tone: string}>
      */
-    private const KATEGORI_TIDAK_HADIR = [
+    public const KATEGORI_TIDAK_HADIR = [
         'S' => ['label' => 'Sakit', 'tone' => 'warning'],
         'I' => ['label' => 'Izin', 'tone' => 'primary'],
         'CT' => ['label' => 'Cuti', 'tone' => 'primary-soft'],
@@ -88,8 +88,8 @@ class HrmsDashboard
             // Admin HRMS: angka grafik Laporan Detail hari ini per shift (data seluruh karyawan, jadi tidak untuk Admin Departemen).
             'persenShift' => $viewer->isDepartmentAdmin() ? null : LaporanAbsensiShift::persenTanggal(Carbon::today()),
             'hariIni' => $hariIni,
-            // Grafik resume man-hour & keterlambatan per hari kerja dan per bulan (menggantikan kartu hari ini).
-            'resume' => ResumeProduktivitas::build($visible),
+            // Grafik resume tidak hadir per kategori, per hari kerja dan per bulan.
+            'resume' => ResumeTidakHadir::build($visible),
         ];
     }
 

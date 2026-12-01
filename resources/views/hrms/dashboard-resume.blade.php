@@ -1,54 +1,37 @@
 {{--
-    Kartu grafik batang resume man-hour & keterlambatan (dipakai dashboard HRMS untuk per hari kerja dan per bulan).
+    Kartu grafik batang resume tidak hadir per kategori (dipakai dashboard HRMS untuk per hari kerja dan per bulan).
     Hanya :window batang terbaru yang tampil; panah / slider untuk melihat sebelumnya. Tinggi batang diskalakan oleh script
     terhadap batang yang sedang tampil.
 
-    @var list<array<string, mixed>> $rows dari ResumeProduktivitas
+    @var list<array<string, mixed>> $rows dari ResumeTidakHadir
     @var string $title
     @var string $area kelas grid-area kartu
     @var int $urutan urutan animasi kartu (--i)
     @var int $window jumlah batang yang tampil
+    @var string $catatan keterangan di bawah grafik
 --}}
 @php
-    $angka = fn (float|int $value, int $desimal = 0) => number_format($value, $desimal, ',', '.');
-    $jam = fn (float|int $value) => $angka($value, $value == floor($value) ? 0 : 1);
-    $kodeTelat = \App\Modules\Hrms\Models\Absensi::kodeTampil();
-    $toneTelat = ['DT<' => 'warning', 'DT>' => 'danger', 'PC<' => 'primary-soft', 'PC>' => 'navy'];
+    $angka = fn (float|int $value) => number_format($value, 0, ',', '.');
+    $kategori = \App\Modules\Hrms\Support\HrmsDashboard::KATEGORI_TIDAK_HADIR;
 @endphp
-<div class="card {{ $area }} resume-card" style="--i: {{ $urutan }};" data-resume data-aktif="manhour" data-window="{{ $window }}">
+<div class="card {{ $area }} resume-card" style="--i: {{ $urutan }};" data-resume data-window="{{ $window }}">
     <div class="card-head top">
         <div style="min-width: 0;">
             <h2 class="card-title">{{ $title }}</h2>
             <div class="card-sub" data-resume-range>&nbsp;</div>
         </div>
-        <div class="tren-tabs" role="tablist">
-            @foreach (['manhour' => 'Man-hour', 'telat' => 'Terlambat'] as $view => $label)
-                <button type="button" role="tab" data-view="{{ $view }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ __($label) }}</button>
-            @endforeach
-        </div>
     </div>
 
-    <div class="rs-chart" role="img" aria-label="{{ __(':judul: total jam hilang, atau jumlah datang terlambat & pulang cepat.', ['judul' => $title]) }}">
+    <div class="rs-chart" role="img" aria-label="{{ __(':judul: jumlah tidak hadir per kategori.', ['judul' => $title]) }}">
         @foreach ($rows as $row)
-            @php($jamHilang = array_sum(array_column($row['hilang'], 'jam')))
             <div @class(['rs-col', 'current' => $row['current']]) data-short="{{ $row['label'] }} {{ $row['sub'] }}"
-                 title="{{ $row['title'] }}&#10;{{ __('Man-hour') }}: {{ $jam($row['efektif']) }} / {{ $angka($row['tersedia']) }} {{ __('jam') }}{{ $row['persen'] !== null ? ' ('.$jam($row['persen']).'%)' : '' }}&#10;{{ collect($row['hilang'])->map(fn ($item) => __('Hilang karena :alasan', ['alasan' => mb_strtolower(__($item['label']))]).': '.$jam($item['jam']).' '.__('jam'))->join("\n") }}&#10;{{ collect($row['telat'])->map(fn ($jumlah, $kode) => $kodeTelat[$kode]['label'].': '.$jumlah)->join("\n") }}">
-                <div class="rs-bar" data-isi="manhour">
-                    <em>{{ $jam($jamHilang) }}</em>
-                    <div class="stack" data-value="{{ $jamHilang }}">
-                        @foreach ($row['hilang'] as $item)
-                            @if ($item['jam'] > 0)
-                                <span class="tone-{{ $item['tone'] }}" style="flex: {{ $item['jam'] }};"></span>
-                            @endif
-                        @endforeach
-                    </div>
-                </div>
-                <div class="rs-bar" data-isi="telat">
-                    <em>{{ $angka($row['orangTelat']) }}</em>
-                    <div class="stack" data-value="{{ $row['orangTelat'] }}">
-                        @foreach ($row['telat'] as $kode => $jumlah)
+                 title="{{ $row['title'] }}&#10;{{ __('Tidak hadir') }}: {{ $angka($row['tidakHadir']) }}&#10;{{ collect($row['perKategori'])->map(fn ($jumlah, $kode) => __($kategori[$kode]['label']).': '.$angka($jumlah))->join("\n") }}">
+                <div class="rs-bar">
+                    <em>{{ $angka($row['tidakHadir']) }}</em>
+                    <div class="stack" data-value="{{ $row['tidakHadir'] }}">
+                        @foreach ($row['perKategori'] as $kode => $jumlah)
                             @if ($jumlah > 0)
-                                <span class="tone-{{ $toneTelat[$kode] }}" style="flex: {{ $jumlah }};"></span>
+                                <span class="tone-{{ $kategori[$kode]['tone'] }}" style="flex: {{ $jumlah }};"></span>
                             @endif
                         @endforeach
                     </div>
@@ -68,16 +51,10 @@
         </button>
     </div>
 
-    <div class="tren-legend" data-isi="manhour">
-        @foreach ($rows[0]['hilang'] ?? [] as $item)
-            <span><i class="dot tone-{{ $item['tone'] }}"></i>{{ __($item['label']) }}</span>
+    <div class="tren-legend">
+        @foreach ($kategori as $info)
+            <span><i class="dot tone-{{ $info['tone'] }}"></i>{{ __($info['label']) }}</span>
         @endforeach
     </div>
-    <div class="tren-legend" data-isi="telat">
-        @foreach ($toneTelat as $kode => $tone)
-            <span title="{{ $kodeTelat[$kode]['label'] }}"><i class="dot tone-{{ $tone }}"></i>{{ $kode }}</span>
-        @endforeach
-    </div>
-    <div class="card-foot" data-isi="manhour">{{ __('Total jam hilang (tidak hadir, terlambat, pulang cepat).') }} {{ __(':jam jam per karyawan. WFH dihitung bekerja.', ['jam' => \App\Modules\Hrms\Support\ResumeProduktivitas::JAM_KERJA]) }}</div>
-    <div class="card-foot" data-isi="telat">{{ __('Jumlah datang terlambat & pulang cepat.') }}</div>
+    <div class="card-foot">{{ $catatan }}</div>
 </div>
