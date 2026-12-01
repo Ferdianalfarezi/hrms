@@ -54,20 +54,34 @@
     .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .card-head.top { align-items: flex-start; }
 
-    /* Angka besar + satuan kecil. */
-    .metric { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .metric b { font-size: 34px; font-weight: 500; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-    .metric span { font-size: 13px; color: var(--muted); }
-
-    /* Man-hour: bar jam efektif vs hilang. */
-    .mh-bar { display: flex; gap: 3px; height: 12px; margin: 14px 0 12px; }
-    .mh-bar span { border-radius: 999px; min-width: 6px; transform-origin: left center; animation: dash-grow-x .8s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--d) + .3s); }
+    /* Resume harian / bulanan: batang man-hour (jam hilang) atau keterlambatan; sebagian batang tampil, sisanya lewat panah / slider. */
+    .resume-card { display: flex; flex-direction: column; }
+    .resume-card .card-head { flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .resume-card[data-aktif="manhour"] [data-isi="telat"], .resume-card[data-aktif="telat"] [data-isi="manhour"] { display: none; }
+    .rs-chart { display: flex; gap: 6px; height: 170px; }
+    .rs-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .rs-col[hidden] { display: none; }
+    .rs-col .rs-bar { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+                      border-bottom: 1px solid var(--line-strong); }
+    .rs-col .rs-bar em { font-style: normal; font-size: 10px; font-weight: 600; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rs-col .stack { width: min(24px, 70%); height: 0; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 6px 6px 2px 2px; overflow: hidden;
+                     transition: height .5s cubic-bezier(.22, 1, .36, 1); }
+    .rs-col .stack span { min-height: 3px; }
+    .rs-col small { font-size: 10px; color: var(--faint); line-height: 1.2; text-align: center; white-space: nowrap; }
+    .rs-col small b { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .rs-col.current small, .rs-col.current small b { color: var(--primary); }
+    .rs-nav { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .rs-nav[hidden] { display: none; }
+    .rs-nav .mini-btn { width: 28px; height: 28px; flex: none; cursor: pointer; }
+    .rs-nav .mini-btn:disabled { opacity: .35; cursor: default; }
+    .rs-nav input { flex: 1; min-width: 0; accent-color: var(--primary); }
+    .resume-card .tren-legend { margin-bottom: 10px; }
+    .resume-card .card-foot { margin-top: auto; }
 
     /* Baris kecil label - nilai. */
     .mini-rows { display: grid; gap: 8px; }
     .mini-row { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
     .mini-row .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-    .mini-row .kode { flex: none; min-width: 38px; padding: 2px 6px; border-radius: 6px; background: #fff4e5; color: #b45309; font-size: 11px; font-weight: 700; text-align: center; }
     .mini-row .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
     .mini-row .val { margin-left: auto; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .card-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
@@ -154,7 +168,7 @@
     .tren-card[data-aktif="pie"] .tren-legend, .tren-card[data-aktif="tabel"] .tren-legend { visibility: hidden; }
     .empty-note { color: var(--faint); font-size: 13px; padding: 12px 0; }
 
-    @media (prefers-reduced-motion: reduce) { .mh-bar span, .tren-plot svg, .tren-bars .stack, .tren-donut { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .rs-col .stack { transition: none; } .tren-plot svg, .tren-bars .stack, .tren-donut { animation: none; } }
 @endsection
 
 @php
@@ -396,71 +410,13 @@
 @endif
 
 @section('clock')
-    {{-- Kartu "Jam Kerja" diganti man-hour hari ini: jam kerja efektif dibanding jam tersedia. --}}
-    @php($manHour = $hariIni['manHour'])
-    <div class="card a-manhour" style="--i: 2;">
-        <div class="card-head top">
-            <div style="min-width: 0;">
-                <h2 class="card-title">{{ __('Man-hour Hari Ini') }}</h2>
-                <div class="card-sub">{{ __('Jam kerja efektif') }}</div>
-            </div>
-            <span class="badge">{{ $manHour['persen'] !== null ? $angka($manHour['persen'], $manHour['persen'] == floor($manHour['persen']) ? 0 : 1).'%' : '-' }}</span>
-        </div>
-        <div class="metric">
-            <b data-count>{{ $angka($manHour['efektif']) }}</b>
-            <span>/ {{ $angka($manHour['tersedia']) }} {{ __('jam') }}</span>
-        </div>
-        <div class="mh-bar">
-            <span class="tone-success" style="flex: {{ max($manHour['efektif'], 0.0001) }};" title="{{ __('Efektif') }}: {{ $angka($manHour['efektif'], 1) }} {{ __('jam') }}"></span>
-            @foreach ($manHour['hilang'] as $item)
-                @if ($item['jam'] > 0)
-                    <span class="tone-{{ $item['tone'] }}" style="flex: {{ $item['jam'] }};" title="{{ __($item['label']) }}: {{ $angka($item['jam'], 1) }} {{ __('jam') }}"></span>
-                @endif
-            @endforeach
-        </div>
-        <div class="mini-rows">
-            @foreach ($manHour['hilang'] as $item)
-                <div class="mini-row">
-                    <i class="dot tone-{{ $item['tone'] }}"></i>
-                    <span class="lbl">{{ __('Hilang karena :alasan', ['alasan' => mb_strtolower(__($item['label']))]) }}</span>
-                    <span class="val">{{ $angka($item['jam'], $item['jam'] == floor($item['jam']) ? 0 : 1) }} {{ __('jam') }}</span>
-                </div>
-            @endforeach
-        </div>
-        <div class="card-foot">{{ __(':jam jam per karyawan. WFH dihitung bekerja.', ['jam' => \App\Modules\Hrms\Support\ProduktivitasHariIni::JAM_KERJA]) }}</div>
-    </div>
+    {{-- Kartu "Jam Kerja" diganti resume man-hour & keterlambatan per hari kerja. --}}
+    @include('hrms.dashboard-resume', ['rows' => $resume['harian'], 'title' => __('Resume Harian'), 'area' => 'a-manhour', 'urutan' => 2, 'window' => 10])
 @endsection
 
-
 @section('grid-bottom')
-    {{-- Keterlambatan hari ini --}}
-    @php($telat = $hariIni['keterlambatan'])
-    <div class="card a-telat" style="--i: 5;">
-        <div class="card-head top">
-            <div style="min-width: 0;">
-                <h2 class="card-title">{{ __('Keterlambatan Hari Ini') }}</h2>
-                <div class="card-sub">{{ __('Datang terlambat & pulang cepat') }}</div>
-            </div>
-        </div>
-        <div class="metric" style="margin-bottom: 14px;">
-            <b data-count>{{ $telat['orang'] }}</b>
-            <span>{{ __('orang') }} · {{ __(':menit menit terlambat', ['menit' => $angka($telat['menit'])]) }}</span>
-        </div>
-        <div class="mini-rows">
-            @foreach ($telat['rows'] as $row)
-                <div class="mini-row">
-                    <span class="kode">{{ $row['kode'] }}</span>
-                    <span class="lbl" title="{{ $row['label'] }}">{{ $row['label'] }}</span>
-                    <span class="val">{{ $row['count'] }}</span>
-                </div>
-            @endforeach
-        </div>
-        @if ($telat['departemen'])
-            <div class="card-foot">{{ __('Terbanyak') }}:
-                {!! collect($telat['departemen'])->map(fn ($jumlah, $departemen) => '<b>'.e($departemen).'</b> '.$jumlah)->join(', ') !!}
-            </div>
-        @endif
-    </div>
+    {{-- Resume man-hour & keterlambatan per bulan. --}}
+    @include('hrms.dashboard-resume', ['rows' => $resume['bulanan'], 'title' => __('Resume Bulanan'), 'area' => 'a-telat', 'urutan' => 5, 'window' => 6])
 
     {{-- Admin HRMS: angka grafik Laporan Detail hari ini (persen tidak hadir) per shift. --}}
     @if ($persenShift)
@@ -512,6 +468,64 @@
                     card.querySelectorAll('[data-panel]').forEach(function (panel) { panel.hidden = panel.dataset.panel !== button.dataset.view; });
                 });
             });
+        });
+    })();
+
+    // Resume harian / bulanan: tampilkan sebagian batang terbaru, panah & slider menggeser periode; tinggi batang diskalakan
+    // terhadap batang yang sedang tampil.
+    (function () {
+        document.querySelectorAll('[data-resume]').forEach(function (card) {
+            var kolom = Array.prototype.slice.call(card.querySelectorAll('.rs-col'));
+            var chart = card.querySelector('.rs-chart');
+            var slider = card.querySelector('[data-resume-slider]');
+            var nav = card.querySelector('[data-resume-nav]');
+            var rentang = card.querySelector('[data-resume-range]');
+            var tombolGeser = card.querySelectorAll('[data-geser]');
+            var mulai = null;
+
+            function lebarJendela() {
+                return Math.max(Math.min(parseInt(card.dataset.window, 10), Math.floor(chart.clientWidth / 34) || 1, kolom.length), 1);
+            }
+
+            function tampilkan() {
+                var jendela = lebarJendela();
+                var batas = Math.max(kolom.length - jendela, 0);
+                mulai = mulai === null ? batas : Math.min(Math.max(mulai, 0), batas);
+                var tampil = kolom.slice(mulai, mulai + jendela);
+
+                kolom.forEach(function (col, index) { col.hidden = index < mulai || index >= mulai + jendela; });
+                ['manhour', 'telat'].forEach(function (isi) {
+                    var stacks = tampil.map(function (col) { return col.querySelector('[data-isi="' + isi + '"] .stack'); });
+                    var maks = Math.max.apply(null, stacks.map(function (stack) { return parseFloat(stack.dataset.value) || 0; }).concat([0]));
+                    stacks.forEach(function (stack) {
+                        var nilai = parseFloat(stack.dataset.value) || 0;
+                        stack.style.height = nilai > 0 && maks > 0 ? 'calc((100% - 14px) * ' + Math.max(nilai / maks, 0.03) + ')' : '0';
+                    });
+                });
+
+                nav.hidden = batas === 0;
+                slider.max = batas;
+                slider.value = mulai;
+                tombolGeser[0].disabled = mulai === 0;
+                tombolGeser[1].disabled = mulai === batas;
+                rentang.textContent = tampil.length ? tampil[0].dataset.short + (tampil.length > 1 ? ' – ' + tampil[tampil.length - 1].dataset.short : '') : '-';
+            }
+
+            tombolGeser.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    mulai += parseInt(button.dataset.geser, 10) * lebarJendela();
+                    tampilkan();
+                });
+            });
+            slider.addEventListener('input', function () { mulai = parseInt(slider.value, 10); tampilkan(); });
+            card.querySelectorAll('[data-view]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    card.dataset.aktif = button.dataset.view;
+                    card.querySelectorAll('[data-view]').forEach(function (lain) { lain.setAttribute('aria-selected', lain === button ? 'true' : 'false'); });
+                });
+            });
+            window.addEventListener('resize', tampilkan);
+            tampilkan();
         });
     })();
 </script>

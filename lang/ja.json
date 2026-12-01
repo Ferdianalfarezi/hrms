@@ -1364,5 +1364,12 @@
     "Terakhir login": "最終ログイン順",
     "Login hari ini": "今日ログイン",
     "Login 7 hari terakhir": "直近7日間にログイン",
-    "Login 30 hari terakhir": "直近30日間にログイン"
+    "Login 30 hari terakhir": "直近30日間にログイン",
+    "Man-hour": "マンアワー",
+    "Resume Harian": "日次サマリー",
+    "Resume Bulanan": "月次サマリー",
+    "Geser periode": "期間をスライド",
+    "Total jam hilang (tidak hadir, terlambat, pulang cepat).": "損失時間の合計（欠勤・遅刻・早退）。",
+    "Jumlah datang terlambat & pulang cepat.": "遅刻・早退の件数。",
+    ":judul: total jam hilang, atau jumlah datang terlambat & pulang cepat.": ":judul：損失時間の合計、または遅刻・早退の件数。"
 }

@@ -11,51 +11,32 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Kartu "produktivitas hari ini" di dashboard HRMS: man-hour, keterlambatan, dan kehadiran per shift (dipakai kartu Absensi hari ini).
- * Semua kartu memakai satu potret absensi hari ini untuk karyawan yang boleh dilihat user,
- * sama seperti kartu Absensi hari ini: tidak hadir = kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan.
+ * Kehadiran hari ini per shift di dashboard HRMS (dipakai kartu Absensi hari ini), untuk karyawan yang boleh dilihat user:
+ * tidak hadir = kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan.
  */
 class ProduktivitasHariIni
 {
-    /** Jam kerja normal per karyawan per hari (07.00 - 16.00 dikurangi 1 jam istirahat). */
-    public const JAM_KERJA = 8;
-
-    /** Kode yang masuk kartu keterlambatan; karyawannya tetap dihitung hadir. */
-    public const KODE_TELAT = ['DT<', 'DT>', 'PC<', 'PC>'];
-
     /** @var Collection<int, Karyawan> */
     private Collection $karyawans;
 
     /** @var array<int, string> karyawan_id => kategori Absensi::KATEGORI (belum ada keterangan dihitung Alpa) */
     private array $tidakHadir = [];
 
-    /** @var Collection<int, Absensi> absensi hari ini dengan kode KODE_TELAT */
-    private Collection $telat;
-
     private function __construct(Closure $visible, private Carbon $today)
     {
-        $this->karyawans = $visible()->with('department:id,name')
-            ->get(['id', 'nik', 'group', 'department_id'])
-            ->keyBy('id');
-
-        $absensis = Absensi::whereIn('karyawan_id', $this->karyawans->keys())
-            ->whereDate('tanggal', $today->toDateString())
-            ->get(['karyawan_id', 'kode', 'menit_terlambat']);
-
-        $this->tidakHadir = $this->tidakHadirPada($today, $this->karyawans, $absensis);
-        $this->telat = $absensis->whereIn('kode', self::KODE_TELAT)->values();
+        $this->karyawans = $visible()->get(['id', 'nik', 'group'])->keyBy('id');
+        $this->tidakHadir = $this->tidakHadirPada($today, $this->karyawans);
     }
 
     /**
      * Karyawan yang tidak hadir pada tanggal itu: kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan (Alpa).
      *
      * @param  Collection<int, Karyawan>  $karyawans
-     * @param  ?Collection<int, Absensi>  $absensis  absensi tanggal itu kalau sudah diambil
      * @return array<int, string> karyawan_id => kategori
      */
-    private function tidakHadirPada(Carbon $tanggal, Collection $karyawans, ?Collection $absensis = null): array
+    private function tidakHadirPada(Carbon $tanggal, Collection $karyawans): array
     {
-        $absensis ??= Absensi::whereIn('karyawan_id', $karyawans->keys())
+        $absensis = Absensi::whereIn('karyawan_id', $karyawans->keys())
             ->whereDate('tanggal', $tanggal->toDateString())
             ->get(['karyawan_id', 'kode']);
 
@@ -138,58 +119,12 @@ class ProduktivitasHariIni
         ];
     }
 
+    /**
+     * @return array{perShift: list<array<string, mixed>>}
+     */
     public static function build(Closure $visible): array
     {
-        $hariIni = new self($visible, Carbon::today());
-
-        return [
-            'manHour' => $hariIni->manHour(),
-            'keterlambatan' => $hariIni->keterlambatan(),
-            'perShift' => $hariIni->perShift(),
-        ];
-    }
-
-    /**
-     * Jam kerja tersedia (karyawan x JAM_KERJA) dikurangi jam yang hilang karena tidak hadir, datang terlambat, dan pulang cepat.
-     * WFH tetap bekerja, jadi tidak mengurangi.
-     */
-    private function manHour(): array
-    {
-        $tersedia = $this->karyawans->count() * self::JAM_KERJA;
-        $jamTidakHadir = collect($this->tidakHadir)->reject(fn (string $kategori) => $kategori === 'WFH')->count() * self::JAM_KERJA;
-        $jamTerlambat = $this->menitTerlambat() / 60;
-        $jamPulangCepat = $this->menitPulangCepat() / 60;
-        $efektif = max($tersedia - $jamTidakHadir - $jamTerlambat - $jamPulangCepat, 0);
-
-        return [
-            'efektif' => $efektif,
-            'tersedia' => $tersedia,
-            'persen' => $tersedia > 0 ? floor($efektif / $tersedia * 1000) / 10 : null,
-            'hilang' => [
-                ['label' => 'Tidak hadir', 'jam' => $jamTidakHadir, 'tone' => 'danger'],
-                ['label' => 'Terlambat', 'jam' => $jamTerlambat, 'tone' => 'warning'],
-                ['label' => 'Pulang cepat', 'jam' => $jamPulangCepat, 'tone' => 'primary-soft'],
-            ],
-        ];
-    }
-
-    private function keterlambatan(): array
-    {
-        $perKode = $this->telat->countBy('kode');
-        $kode = Absensi::kodeTampil();
-
-        return [
-            'orang' => $this->telat->count(),
-            'menit' => $this->menitTerlambat(),
-            'rows' => collect(self::KODE_TELAT)->map(fn (string $item) => [
-                'kode' => $item,
-                'label' => $kode[$item]['label'],
-                'count' => (int) ($perKode[$item] ?? 0),
-            ])->all(),
-            'departemen' => $this->telat
-                ->countBy(fn (Absensi $absensi) => $this->karyawans[$absensi->karyawan_id]->department?->name ?? __('Tanpa departemen'))
-                ->sortDesc()->take(3)->all(),
-        ];
+        return ['perShift' => (new self($visible, Carbon::today()))->perShift()];
     }
 
     /**
@@ -251,22 +186,5 @@ class ProduktivitasHariIni
             'persen' => $total > 0 ? HrmsDashboard::persenHadir($total - $jumlahTidakHadir, $total) : null,
             'diAtasTarget' => $total > 0 && $jumlahTidakHadir / $total * 100 > LaporanAbsensiShift::TARGET_PERSEN,
         ];
-    }
-
-    private function menitTerlambat(): int
-    {
-        return $this->totalMenit(fn (Absensi $absensi) => Absensi::isTerlambat($absensi->kode));
-    }
-
-    private function menitPulangCepat(): int
-    {
-        return $this->totalMenit(fn (Absensi $absensi) => Absensi::isPulangCepat($absensi->kode));
-    }
-
-    private function totalMenit(Closure $filter): int
-    {
-        return (int) $this->telat
-            ->filter($filter)
-            ->sum(fn (Absensi $absensi) => Absensi::menitUntuk($absensi->kode, $absensi->menit_terlambat) ?? 0);
     }
 }

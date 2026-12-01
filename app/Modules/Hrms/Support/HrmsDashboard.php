@@ -88,6 +88,8 @@ class HrmsDashboard
             // Admin HRMS: angka grafik Laporan Detail hari ini per shift (data seluruh karyawan, jadi tidak untuk Admin Departemen).
             'persenShift' => $viewer->isDepartmentAdmin() ? null : LaporanAbsensiShift::persenTanggal(Carbon::today()),
             'hariIni' => $hariIni,
+            // Grafik resume man-hour & keterlambatan per hari kerja dan per bulan (menggantikan kartu hari ini).
+            'resume' => ResumeProduktivitas::build($visible),
         ];
     }
 
