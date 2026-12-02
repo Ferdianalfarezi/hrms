@@ -187,7 +187,7 @@
     @php
         // Warna garis / pie mengikuti kelas .tone-* di template dashboard modul.
         $warna = ['success' => '#22c55e', 'warning' => '#f59e0b', 'primary' => 'var(--primary)', 'primary-soft' => '#5b8def',
-            'soft' => '#b9cbef', 'navy' => 'var(--navy)', 'danger' => '#ef4444'];
+            'soft' => '#b9cbef', 'navy' => 'var(--navy)', 'danger' => '#ef4444', 'yellow' => '#eab308', 'orange' => '#f97316', 'teal' => '#14b8a6'];
         $jumlahHari = count($tren['days']);
         $posisiX = fn (int $index) => $jumlahHari > 1 ? round($index / ($jumlahHari - 1) * 100, 3) : 50;
         $totalSemua = collect($tren['series'])->sum('total');

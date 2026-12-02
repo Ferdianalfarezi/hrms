@@ -90,7 +90,7 @@
     .legend-row .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
     .legend-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .legend-value { margin-left: auto; font-size: 13px; font-weight: 600; white-space: nowrap; }
-    .tone-primary { background: var(--primary); } .tone-navy { background: var(--navy); } .tone-primary-soft { background: #5b8def; } .tone-soft { background: #b9cbef; } .tone-success { background: #22c55e; } .tone-danger { background: #ef4444; } .tone-warning { background: #f59e0b; }
+    .tone-primary { background: var(--primary); } .tone-navy { background: var(--navy); } .tone-primary-soft { background: #5b8def; } .tone-soft { background: #b9cbef; } .tone-success { background: #22c55e; } .tone-danger { background: #ef4444; } .tone-warning { background: #f59e0b; } .tone-yellow { background: #eab308; } .tone-orange { background: #f97316; } .tone-teal { background: #14b8a6; }
     .tone-outline { background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); }
 
     .team-card { flex: 1; }

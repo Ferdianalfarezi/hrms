@@ -25,11 +25,11 @@ class HrmsDashboard
      * @var array<string, array{label: string, tone: string}>
      */
     public const KATEGORI_TIDAK_HADIR = [
-        'S' => ['label' => 'Sakit', 'tone' => 'warning'],
+        'S' => ['label' => 'Sakit', 'tone' => 'yellow'],
         'I' => ['label' => 'Izin', 'tone' => 'primary'],
-        'CT' => ['label' => 'Cuti', 'tone' => 'primary-soft'],
-        'WFH' => ['label' => 'WFH', 'tone' => 'soft'],
-        'Alpa' => ['label' => 'Alpa', 'tone' => 'navy'],
+        'CT' => ['label' => 'Cuti', 'tone' => 'orange'],
+        'WFH' => ['label' => 'WFH', 'tone' => 'teal'],
+        'Alpa' => ['label' => 'Alpa', 'tone' => 'danger'],
     ];
 
     /** Jumlah hari kerja (Senin - Jumat) di grafik tren kehadiran, berakhir hari ini. */
