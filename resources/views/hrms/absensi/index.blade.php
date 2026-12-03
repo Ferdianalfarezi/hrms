@@ -329,7 +329,7 @@
                     <td colspan="{{ count($kodes) + 2 }}"></td>
                 </tr>
                 <tr class="foot-total">
-                    <td class="foot-label" colspan="5"><strong style="color: var(--text);">{{ __('% tidak hadir') }}</strong> <span class="small">{{ __('per hari kerja (Shift 1 + Shift 2 malam sebelumnya)') }}</span></td>
+                    <td class="foot-label" colspan="5"><strong style="color: var(--text);">{{ __('% tidak hadir') }}</strong> <span class="small">{{ __('per tanggal') }}</span></td>
                     @foreach ($days as $day)
                         <td @class(['day', 'sun' => $day['weekend'], 'sel' => $day['selected']]) data-foot="persen" data-day="{{ $day['day'] }}">0</td>
                     @endforeach
@@ -407,34 +407,13 @@
         var table = document.getElementById('abs-table');
         var wrap = document.getElementById('abs-wrap');
         var selectedDay = {{ $tanggal->day }};
-        // Semua angka dihitung per hari kerja seperti dashboard: grup pagi + NS di tanggal itu, grup malam di tanggal
-        // shift malamnya. Chip Hadir / Tidak hadir dari seluruh karyawan yang bisa dilihat user (tidak ikut filter).
+        // Semua angka dihitung per tanggal saja (seperti Japan Resume): shift malam tanggal sebelumnya tidak ikut.
+        // Chip Hadir / Tidak hadir dari seluruh karyawan yang bisa dilihat user (tidak ikut filter).
         var ringkasan = {{ Js::from($ringkasanHarian) }};
-        var hariKerja = {{ Js::from($jadwalHariKerja) }};
-        // [hari] => jadwal hari kerja; status grup malam yang tanggal shiftnya jatuh di bulan lalu: [karyawan_id][Y-m-d].
-        var jadwalBulan = {{ Js::from((object) $jadwalBulan) }};
-        var statusLuarBulan = {{ Js::from((object) $statusLuarBulan) }};
-        var monthPrefix = table.dataset.month + '-';
-        var barisKaryawan = Array.prototype.map.call(table.querySelectorAll('tbody tr[data-row]'), function (row) {
-            var cells = {};
-            row.querySelectorAll('.cell').forEach(function (cell) { cells[cell.dataset.day] = cell; });
-            return { id: row.dataset.row, group: row.querySelector('.c-group').textContent.trim(), cells: cells };
-        });
-
-        // Tanggal data yang dihitung untuk karyawan grup ini di satu hari kerja (tanpa rotasi: tanggal itu saja).
-        function tanggalDihitung(group, jadwal) {
-            if (jadwal.pagi === null && jadwal.malam === null) return [jadwal.tanggal];
-            var tanggal = [];
-            if (group === 'NS' || group === jadwal.pagi) tanggal.push(jadwal.tanggal);
-            if (group === jadwal.malam) tanggal.push(jadwal.tanggalMalam);
-            return tanggal;
-        }
 
         // Sel ini ikut dihitung di chip ringkasan tanggal terpilih?
         function ikutRingkasan(cell) {
-            var date = monthPrefix + String(cell.dataset.day).padStart(2, '0');
-            var group = cell.closest('tr').querySelector('.c-group').textContent.trim();
-            return tanggalDihitung(group, hariKerja).indexOf(date) !== -1;
+            return Number(cell.dataset.day) === selectedDay;
         }
 
         function setNumber(cell, value) {
@@ -445,15 +424,6 @@
         function isTidakHadir(cell) {
             var kode = cell.dataset.kode;
             return kode ? !!(kodes[kode] && !kodes[kode].hadir) : 'tanpaKet' in cell.dataset;
-        }
-
-        // Kode & status tidak hadir karyawan di satu tanggal data (sel di tabel, atau status bulan lalu untuk grup malam).
-        function statusPada(baris, date) {
-            if (date.indexOf(monthPrefix) === 0) {
-                var cell = baris.cells[Number(date.slice(-2))];
-                return cell ? { kode: cell.dataset.kode || '', absen: isTidakHadir(cell) } : null;
-            }
-            return (statusLuarBulan[baris.id] || {})[date] || { kode: '', absen: false };
         }
 
         // Hitung ulang rekap per karyawan, detail per hari kerja (baris bawah tabel), dan ringkasan tanggal terpilih.
@@ -471,20 +441,13 @@
                 });
             });
 
-            // Tidak hadir = kode tidak hadir + sel merah (tidak masuk di mesin, belum ada keterangan), sama seperti dashboard.
+            // Per tanggal (kolom): tidak hadir = kode tidak hadir + sel merah (tidak masuk di mesin, belum ada keterangan).
             var perDay = {};
-            Object.keys(jadwalBulan).forEach(function (day) {
-                var rekap = { _absen: 0, _total: 0 };
-                barisKaryawan.forEach(function (baris) {
-                    tanggalDihitung(baris.group, jadwalBulan[day]).forEach(function (date) {
-                        var status = statusPada(baris, date);
-                        if (!status) return;
-                        rekap._total++;
-                        if (status.kode) rekap[status.kode] = (rekap[status.kode] || 0) + 1;
-                        if (status.absen) rekap._absen++;
-                    });
-                });
-                perDay[day] = rekap;
+            table.querySelectorAll('tbody tr[data-row] .cell').forEach(function (cell) {
+                var rekap = perDay[cell.dataset.day] = perDay[cell.dataset.day] || { _absen: 0, _total: 0 };
+                rekap._total++;
+                if (cell.dataset.kode) rekap[cell.dataset.kode] = (rekap[cell.dataset.kode] || 0) + 1;
+                if (isTidakHadir(cell)) rekap._absen++;
             });
 
             table.querySelectorAll('tfoot [data-foot]').forEach(function (cell) {

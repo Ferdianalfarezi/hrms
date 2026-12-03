@@ -76,21 +76,20 @@ class ResumeTidakHadir
      */
     private static function perDepartemen(Closure $visible, Carbon $tanggal): Collection
     {
-        $karyawans = $visible()->with('department:id,name')->get(['id', 'nik', 'group', 'tanggal_masuk', 'department_id'])
-            ->filter(fn (Karyawan $karyawan) => ($karyawan->tanggal_masuk?->toDateString() ?? '') <= $tanggal->toDateString());
-        $tidakHadir = self::tidakHadir($karyawans, $tanggal, $tanggal);
-        $key = $tanggal->toDateString();
+        // Sama seperti chip Laporan Absensi Harian: semua karyawan, data tanggal itu saja (shift malam sebelumnya tidak ikut).
+        $karyawans = $visible()->with('department:id,name')->get(['id', 'nik', 'group', 'department_id']);
+        $tidakHadir = ProduktivitasHariIni::tidakHadirPada($tanggal, $karyawans->keyBy('id'));
 
         return $karyawans
             ->groupBy(fn (Karyawan $karyawan) => $karyawan->department?->name ?? '')
             ->sortKeys()
             ->sortBy(fn (Collection $anggota, string $nama) => $nama === '' ? 1 : 0)
-            ->map(function (Collection $anggota, string $nama) use ($tidakHadir, $key, $tanggal) {
+            ->map(function (Collection $anggota, string $nama) use ($tidakHadir, $tanggal) {
                 $label = $nama !== '' ? $nama : __('Lainnya');
                 $perKategori = array_fill_keys(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR), 0);
                 foreach ($anggota as $karyawan) {
-                    if (isset($tidakHadir[$karyawan->id][$key])) {
-                        $perKategori[$tidakHadir[$karyawan->id][$key]]++;
+                    if (isset($tidakHadir[$karyawan->id])) {
+                        $perKategori[$tidakHadir[$karyawan->id]]++;
                     }
                 }
 

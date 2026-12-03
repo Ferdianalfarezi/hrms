@@ -25,16 +25,17 @@ class ProduktivitasHariIni
     private function __construct(Closure $visible, private Carbon $today)
     {
         $this->karyawans = $visible()->get(['id', 'nik', 'group'])->keyBy('id');
-        $this->tidakHadir = $this->tidakHadirPada($today, $this->karyawans);
+        $this->tidakHadir = self::tidakHadirPada($today, $this->karyawans);
     }
 
     /**
-     * Karyawan yang tidak hadir pada tanggal itu: kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan (Alpa).
+     * Karyawan yang tidak hadir pada tanggal itu saja: kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan (Alpa).
+     * Dipakai juga chip Laporan Absensi Harian dan grafik Resume Harian per departemen supaya angkanya sama.
      *
      * @param  Collection<int, Karyawan>  $karyawans
      * @return array<int, string> karyawan_id => kategori
      */
-    private function tidakHadirPada(Carbon $tanggal, Collection $karyawans): array
+    public static function tidakHadirPada(Carbon $tanggal, Collection $karyawans): array
     {
         $absensis = Absensi::whereIn('karyawan_id', $karyawans->keys())
             ->whereDate('tanggal', $tanggal->toDateString())
@@ -54,15 +55,15 @@ class ProduktivitasHariIni
     }
 
     /**
-     * Ringkasan hadir / tidak hadir satu hari kerja: Shift 1 pagi tanggal itu + Shift 2 malam sebelumnya (sama seperti kartu per shift).
+     * Ringkasan hadir / tidak hadir pada tanggal itu saja (seperti Japan Resume): semua karyawan, tanpa shift malam tanggal sebelumnya.
      *
      * @return array{total: int, tidakHadir: int}
      */
-    public static function ringkasanHariKerja(Closure $visible, Carbon $tanggal): array
+    public static function ringkasanTanggal(Closure $visible, Carbon $tanggal): array
     {
-        $jumlah = self::rekapHariKerja($visible, $tanggal);
+        $hari = new self($visible, $tanggal);
 
-        return ['total' => $jumlah['total'], 'tidakHadir' => $jumlah['total'] - $jumlah['hadir']];
+        return ['total' => $hari->karyawans->count(), 'tidakHadir' => count($hari->tidakHadir)];
     }
 
     /**
@@ -157,7 +158,7 @@ class ProduktivitasHariIni
             $this->rekap('pagi', __('Shift 1 · Pagi').' · '.$this->today->translatedFormat('d M'),
                 __('Grup :grup + NS · 07.00 - 16.00', ['grup' => $grupPagi ?? '-']), $pagi),
             $this->rekap('malam', __('Shift 2 · Malam').' · '.$kemarin->translatedFormat('d M'),
-                __('Grup :grup · 20.05 - 05.00', ['grup' => $grupMalamKemarin ?? '-']), $malam, $this->tidakHadirPada($kemarin, $malam)),
+                __('Grup :grup · 20.05 - 05.00', ['grup' => $grupMalamKemarin ?? '-']), $malam, self::tidakHadirPada($kemarin, $malam)),
         ];
     }
 

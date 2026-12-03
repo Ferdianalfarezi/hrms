@@ -250,49 +250,33 @@ class AbsensiTest extends TestCase
             ->assertViewHas('ringkasanHarian', ['total' => 3, 'tidakHadir' => 2]);
     }
 
-    public function test_ringkasan_harian_mengikuti_hari_kerja_shift(): void
+    public function test_ringkasan_filter_dan_detail_bawah_hanya_tanggal_itu_tanpa_shift_malam_sebelumnya(): void
     {
-        // Minggu 12 Okt grup B pagi, jadi Rabu 14 Okt: Shift 1 = grup B + NS (14 Okt), Shift 2 = grup A malam 13 Okt.
+        // Minggu 12 Okt grup B pagi, jadi grup A shift malam 13 Okt; datanya tetap tidak ikut dihitung di 14 Okt.
         ShiftRotasi::create(['tanggal_mulai' => '2026-10-12', 'grup_pagi' => 'B']);
-        $citra = Karyawan::create(['nik' => '0003', 'nama' => 'Citra B', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Perempuan', 'status' => 'Tetap', 'group' => 'B']);
-        Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-13', 'kode' => 'S']);   // malam 13 Okt: dihitung
-        Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-14', 'kode' => 'CT']);  // malam 14 Okt = hari kerja 15 Okt
-        Absensi::create(['karyawan_id' => $citra->id, 'tanggal' => '2026-10-14', 'kode' => 'I']);
+        $citra = Karyawan::create(['nik' => '0003', 'nama' => 'Citra Malam', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Perempuan', 'status' => 'Tetap', 'group' => 'A']);
+        $dodi = Karyawan::create(['nik' => '0004', 'nama' => 'Dodi Pagi', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Laki-laki', 'status' => 'Tetap', 'group' => 'B']);
+        Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-13', 'kode' => 'S']);    // malam 13 Okt: tidak dihitung
+        Absensi::create(['karyawan_id' => $citra->id, 'tanggal' => '2026-10-14', 'kode' => 'CT']);         // grup malam, tanggal 14 Okt: dihitung
+        Absensi::create(['karyawan_id' => $citra->id, 'tanggal' => '2026-10-13', 'kode' => 'DT<', 'menit_terlambat' => 10]);
+        Absensi::create(['karyawan_id' => $dodi->id, 'tanggal' => '2026-10-14', 'kode' => 'I']);
 
         $this->actingAs($this->hrmsAdmin())->get('/hrms/absensi?tanggal=2026-10-14')
             ->assertOk()
-            ->assertViewHas('ringkasanHarian', ['total' => 3, 'tidakHadir' => 2])
-            ->assertViewHas('jadwalHariKerja', ['tanggal' => '2026-10-14', 'pagi' => 'B', 'malam' => 'A', 'tanggalMalam' => '2026-10-13']);
-    }
-
-    public function test_filter_dan_detail_bawah_mengikuti_hari_kerja_shift(): void
-    {
-        // Minggu 28 Sep & 12 Okt grup B pagi, jadi grup A shift malam pada 30 Sep dan 13 Okt.
-        ShiftRotasi::create(['tanggal_mulai' => '2026-09-28', 'grup_pagi' => 'B']);
-        $citra = Karyawan::create(['nik' => '0003', 'nama' => 'Citra Malam', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Perempuan', 'status' => 'Tetap', 'group' => 'A']);
-        $dodi = Karyawan::create(['nik' => '0004', 'nama' => 'Dodi Pagi', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Laki-laki', 'status' => 'Tetap', 'group' => 'B']);
-        Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-13', 'kode' => 'S']);    // malam 13 Okt = hari kerja 14 Okt
-        Absensi::create(['karyawan_id' => $citra->id, 'tanggal' => '2026-10-14', 'kode' => 'CT']);         // malam 14 Okt = hari kerja 15 Okt
-        Absensi::create(['karyawan_id' => $citra->id, 'tanggal' => '2026-10-13', 'kode' => 'DT<', 'menit_terlambat' => 10]);
-        Absensi::create(['karyawan_id' => $dodi->id, 'tanggal' => '2026-10-14', 'kode' => 'I']);
-        Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => '2026-09-30', 'kode' => 'S']);    // malam 30 Sep = hari kerja 1 Okt
+            ->assertViewHas('ringkasanHarian', ['total' => 4, 'tidakHadir' => 2])
+            ->assertSee('per tanggal');
 
         $this->actingAs($this->hrmsAdmin())->get('/hrms/absensi?status=tidak_masuk&tanggal=2026-10-14')
             ->assertOk()
             ->assertSee('2 karyawan tidak masuk')
-            ->assertSee('Andi PSD')
+            ->assertSee('Citra Malam')
             ->assertSee('Dodi Pagi')
-            ->assertDontSee('Citra Malam');
+            ->assertDontSee('Andi PSD');
 
         $this->actingAs($this->hrmsAdmin())->get('/hrms/absensi?status=terlambat&tanggal=2026-10-14')
             ->assertOk()
-            ->assertSee('1 karyawan terlambat')
-            ->assertSee('Citra Malam')
-            ->assertDontSee('Dodi Pagi');
-
-        $response = $this->actingAs($this->hrmsAdmin())->get('/hrms/absensi?tanggal=2026-10-14')->assertOk();
-        $this->assertSame(['tanggal' => '2026-10-01', 'pagi' => 'B', 'malam' => 'A', 'tanggalMalam' => '2026-09-30'], $response->viewData('jadwalBulan')[1]);
-        $this->assertSame([$this->andi->id => ['2026-09-30' => ['kode' => 'S', 'absen' => true]]], $response->viewData('statusLuarBulan'));
+            ->assertSee('Tidak ada karyawan yang terlambat di tanggal ini.')
+            ->assertDontSee('Citra Malam');
     }
 
     public function test_group_filter_and_access_control(): void
