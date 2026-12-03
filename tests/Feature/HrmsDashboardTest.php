@@ -395,10 +395,17 @@ class HrmsDashboardTest extends TestCase
         Absensi::create(['karyawan_id' => $id('0004'), 'tanggal' => '2026-10-15', 'kode' => 'WFH']);                     // tanpa departemen
         $this->karyawan('0005', 'Eko Mesin', $this->pwd, 'Tetap', 'Laki-laki', masuk: '2010-01-01', lahir: '1985-01-01');
         AbsensiMesin::create(['tanggal' => '2026-10-15', 'nik' => '0005']);                                               // PWD, belum ada kode: Alpa hanya di bulanan
+        // Minggu 12 Okt grup B pagi: Shift 1 tanggal 15 Okt = grup B + NS; grup A shift malam (masuk laporan besok).
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-12', 'grup_pagi' => 'B']);
+        Karyawan::where('nik', '0001')->update(['group' => 'B']);
+        Karyawan::whereIn('nik', ['0002', '0003', '0004', '0005'])->update(['group' => 'NS']);
+        $this->karyawan('0006', 'Fajar Malam', $this->psd, 'Tetap', 'Laki-laki', masuk: '2010-01-01', lahir: '1985-01-01');
+        Karyawan::where('nik', '0006')->update(['group' => 'A']);
+        Absensi::create(['karyawan_id' => $id('0006'), 'tanggal' => '2026-10-15', 'kode' => 'I']);                      // PSD grup A: tidak ikut harian
 
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
 
-        // Harian: hari ini, satu batang per departemen, tidak hadir terbanyak di kiri; hanya kode di tabel absensi (mesin tidak ikut).
+        // Harian: Shift 1 hari ini (grup B + NS) per departemen, tidak hadir terbanyak di kiri; hanya kode di tabel absensi (mesin tidak ikut).
         $this->assertSame(['PSD', 'Lainnya', 'PWD'], array_column($resume['harian'], 'label'));
         [$psd, $lainnya, $pwd] = $resume['harian'];
         $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 0], $psd['perKategori']);
@@ -408,11 +415,11 @@ class HrmsDashboardTest extends TestCase
 
         $this->assertSame(['2026-01', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
         $bulanan = collect($resume['bulanan'])->keyBy('key');
-        // Oktober: 11 hari kerja x 5 orang = 55 hari-orang.
+        // Oktober: 11 hari kerja x 6 orang = 66 hari-orang; bulanan tetap semua grup.
         $oktober = $bulanan['2026-10'];
         $this->assertTrue($oktober['current']);
-        $this->assertSame(55, $oktober['total']);
-        $this->assertSame(['S' => 2, 'I' => 0, 'CT' => 1, 'WFH' => 1, 'Alpa' => 1], $oktober['perKategori']);
+        $this->assertSame(66, $oktober['total']);
+        $this->assertSame(['S' => 2, 'I' => 1, 'CT' => 1, 'WFH' => 1, 'Alpa' => 1], $oktober['perKategori']);
         $this->assertSame(1, $bulanan['2026-09']['tidakHadir']);
 
         $this->actingAs($this->hrmsAdmin())->get('/hrms')->assertOk()

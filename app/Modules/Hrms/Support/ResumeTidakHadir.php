@@ -5,13 +5,14 @@ namespace App\Modules\Hrms\Support;
 use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\AbsensiMesin;
 use App\Modules\Hrms\Models\Karyawan;
+use App\Modules\Hrms\Models\ShiftRotasi;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * Resume karyawan tidak hadir per kategori (Sakit, Izin, Cuti, WFH, Alpa) untuk grafik batang di dashboard HRMS:
- * - Harian: hari ini per departemen, seperti Japan Resume (hanya kode tidak hadir di tabel absensi tanggal itu).
+ * - Harian: hari ini per departemen, sama dengan Shift 1 Detail Absensi Harian (grup pagi + NS, hanya kode tidak hadir di tabel absensi).
  * - Bulanan: per bulan dalam satu tahun (hari kerja Senin - Jumat); tidak hadir = kode tidak hadir dari admin, atau tidak
  *   absen di mesin dan belum ada keterangan (Alpa). Hanya karyawan yang sudah masuk pada tanggal itu yang dihitung.
  */
@@ -70,17 +71,19 @@ class ResumeTidakHadir
     }
 
     /**
-     * Satu batang per departemen untuk tanggal $tanggal (kode tidak hadir dari tabel absensi saja), urut tidak hadir terbanyak di kiri (sama banyak: urut nama);
+     * Satu batang per departemen untuk tanggal $tanggal (Shift 1: grup pagi + NS, kode tidak hadir dari tabel absensi saja), urut tidak hadir terbanyak di kiri (sama banyak: urut nama);
      * karyawan tanpa departemen dikumpulkan di batang "Lainnya" (paling akhir kalau sama banyak).
      *
      * @return Collection<int, array<string, mixed>>
      */
     private static function perDepartemen(Closure $visible, Carbon $tanggal): Collection
     {
-        // Seperti Japan Resume: hanya kode tidak hadir di tabel absensi pada tanggal itu (data mesin absen / Alpa otomatis
-        // dan shift malam tanggal sebelumnya tidak ikut).
-        $karyawans = $visible()->with('department:id,name')->get(['id', 'department_id']);
-        $tidakHadir = Absensi::whereIn('karyawan_id', $karyawans->pluck('id'))
+        // Sama seperti Shift 1 di Detail Absensi Harian: grup pagi tanggal itu (pengaturan laporan / rotasi) + NS. Grup yang
+        // shift malam tidak ikut, walaupun kodenya bertanggal sama (masuk Shift 2 laporan besok).
+        // Seperti Japan Resume: hanya kode tidak hadir di tabel absensi (data mesin absen / Alpa otomatis tidak ikut).
+        $grupShift1 = array_values(array_filter([ShiftRotasi::grupPagiHariKerja($tanggal), 'NS']));
+        $karyawans = $visible()->with('department:id,name')->get(['id', 'department_id', 'group']);
+        $tidakHadir = Absensi::whereIn('karyawan_id', $karyawans->whereIn('group', $grupShift1)->pluck('id'))
             ->whereDate('tanggal', $tanggal->toDateString())
             ->whereIn('kode', Absensi::kodeTidakHadir())
             ->get(['karyawan_id', 'kode'])
@@ -91,7 +94,7 @@ class ResumeTidakHadir
             ->groupBy(fn (Karyawan $karyawan) => $karyawan->department?->name ?? '')
             ->sortKeys()
             ->sortBy(fn (Collection $anggota, string $nama) => $nama === '' ? 1 : 0)
-            ->map(function (Collection $anggota, string $nama) use ($tidakHadir, $tanggal) {
+            ->map(function (Collection $anggota, string $nama) use ($tidakHadir, $tanggal, $grupShift1) {
                 $label = $nama !== '' ? $nama : __('Lainnya');
                 $perKategori = array_fill_keys(array_keys(HrmsDashboard::KATEGORI_TIDAK_HADIR), 0);
                 foreach ($anggota as $karyawan) {
@@ -107,7 +110,7 @@ class ResumeTidakHadir
                     $label.' · '.$tanggal->translatedFormat('D, d M Y'),
                     $label,
                     false,
-                    $anggota->count(),
+                    $anggota->whereIn('group', $grupShift1)->count(),
                     $perKategori,
                 );
             })
