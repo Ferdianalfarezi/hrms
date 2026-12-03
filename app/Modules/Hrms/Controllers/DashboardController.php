@@ -13,9 +13,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        [$bulan, $tahun] = $this->filterResume($request);
-
-        return view('hrms.dashboard', HrmsDashboard::build($request->user(), $bulan, $tahun));
+        return view('hrms.dashboard', HrmsDashboard::build($request->user(), $this->tahunResume($request)));
     }
 
     /**
@@ -23,25 +21,21 @@ class DashboardController extends Controller
      */
     public function resume(Request $request, string $jenis): View
     {
-        [$bulan, $tahun] = $this->filterResume($request);
         $user = $request->user();
 
         return view('hrms.dashboard-resume', [
             'jenis' => $jenis,
-            'resume' => ResumeTidakHadir::build(fn () => Karyawan::query()->visibleTo($user), $bulan, $tahun, [$jenis]),
+            'resume' => ResumeTidakHadir::build(fn () => Karyawan::query()->visibleTo($user), $this->tahunResume($request), [$jenis]),
         ]);
     }
 
     /**
-     * Filter grafik resume: ?bulan=Y-m untuk resume harian, ?tahun=Y untuk resume bulanan (nilai tidak valid = bulan / tahun ini).
-     *
-     * @return array{0: ?string, 1: ?string}
+     * Filter grafik resume bulanan: ?tahun=Y (nilai tidak valid = tahun ini).
      */
-    private function filterResume(Request $request): array
+    private function tahunResume(Request $request): ?string
     {
-        $bulan = $request->query('bulan');
         $tahun = $request->query('tahun');
 
-        return [is_string($bulan) ? $bulan : null, is_string($tahun) ? $tahun : null];
+        return is_string($tahun) ? $tahun : null;
     }
 }

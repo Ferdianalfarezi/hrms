@@ -71,10 +71,9 @@
                      transition: height .5s cubic-bezier(.22, 1, .36, 1); }
     .rs-col .stack span { min-height: 3px; }
     .rs-col small { font-size: 10px; color: var(--faint); line-height: 1.2; text-align: center; white-space: nowrap; }
-    .rs-col small b { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .rs-col small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .rs-col small b { display: block; font-size: 11px; color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
     .rs-col.current small, .rs-col.current small b { color: var(--primary); }
-    /* Hari kerja bulan sebelumnya (pengisi awal bulan) tampil samar. */
-    .rs-col.luar { opacity: .4; }
     .rs-nav { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
     .rs-nav[hidden] { display: none; }
     .rs-nav .mini-btn { width: 28px; height: 28px; flex: none; cursor: pointer; }
@@ -415,7 +414,7 @@
 @endif
 
 @section('clock')
-    {{-- Kartu "Jam Kerja" diganti resume tidak hadir per hari kerja, bisa dipilih bulannya. --}}
+    {{-- Kartu "Jam Kerja" diganti resume tidak hadir hari ini per departemen. --}}
     @include('hrms.dashboard-resume', ['resume' => $resume, 'jenis' => 'harian'])
 @endsection
 
@@ -476,8 +475,8 @@
         });
     })();
 
-    // Resume harian / bulanan: tampilkan sebagian batang terbaru, panah & slider menggeser periode; tinggi batang diskalakan
-    // terhadap batang yang sedang tampil. Ganti bulan / tahun hanya memuat ulang kartunya (alamat halaman ikut diperbarui).
+    // Resume harian (per departemen) / bulanan: tampilkan sebagian batang, panah & slider menggeser; tinggi batang diskalakan
+    // terhadap batang yang sedang tampil. Ganti tahun hanya memuat ulang kartu bulanan (alamat halaman ikut diperbarui).
     (function () {
         function pasang(card) {
             var kolom = Array.prototype.slice.call(card.querySelectorAll('.rs-col'));
@@ -495,7 +494,8 @@
             function tampilkan() {
                 var jendela = lebarJendela();
                 var batas = Math.max(kolom.length - jendela, 0);
-                mulai = mulai === null ? batas : Math.min(Math.max(mulai, 0), batas);
+                // Harian (departemen) mulai dari batang pertama, bulanan dari bulan terbaru.
+                mulai = mulai === null ? (card.dataset.resume === 'harian' ? 0 : batas) : Math.min(Math.max(mulai, 0), batas);
                 var tampil = kolom.slice(mulai, mulai + jendela);
 
                 kolom.forEach(function (col, index) { col.hidden = index < mulai || index >= mulai + jendela; });
@@ -511,6 +511,7 @@
                 slider.value = mulai;
                 tombolGeser[0].disabled = mulai === 0;
                 tombolGeser[1].disabled = mulai === batas;
+                if (! rentang) { return; }
                 rentang.textContent = tampil.length ? tampil[0].dataset.short + (tampil.length > 1 ? ' – ' + tampil[tampil.length - 1].dataset.short : '') : '-';
             }
 
@@ -525,6 +526,7 @@
             tampilkan();
 
             var form = card.querySelector('[data-resume-filter]');
+            if (! form) { return; }
             var pilihan = form.querySelector('select');
             pilihan.addEventListener('change', function () {
                 var params = new URLSearchParams(window.location.search);

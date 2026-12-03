@@ -40,7 +40,7 @@ class HrmsDashboard
 
     public const TREN_TINGGI = 240;
 
-    public static function build(User $viewer, ?string $bulanResume = null, ?string $tahunResume = null): array
+    public static function build(User $viewer, ?string $tahunResume = null): array
     {
         $application = Application::where('code', 'hrms')->firstOrFail();
         $visible = fn () => Karyawan::query()->visibleTo($viewer);
@@ -88,8 +88,8 @@ class HrmsDashboard
             // Admin HRMS: angka grafik Laporan Detail hari ini per shift (data seluruh karyawan, jadi tidak untuk Admin Departemen).
             'persenShift' => $viewer->isDepartmentAdmin() ? null : LaporanAbsensiShift::persenTanggal(Carbon::today()),
             'hariIni' => $hariIni,
-            // Grafik resume tidak hadir per kategori, per hari kerja dan per bulan.
-            'resume' => ResumeTidakHadir::build($visible, $bulanResume, $tahunResume),
+            // Grafik resume tidak hadir per kategori: hari ini per departemen dan per bulan.
+            'resume' => ResumeTidakHadir::build($visible, $tahunResume),
         ];
     }
 

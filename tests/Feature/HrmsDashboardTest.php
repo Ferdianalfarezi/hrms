@@ -383,111 +383,83 @@ class HrmsDashboardTest extends TestCase
         $this->actingAs($deptAdmin)->get('/hrms')->assertOk()->assertDontSee('Tidak Hadir per Shift');
     }
 
-    public function test_resume_tidak_hadir_per_kategori_per_hari_kerja_dan_per_bulan(): void
+    public function test_resume_tidak_hadir_per_kategori_hari_ini_per_departemen_dan_per_bulan(): void
     {
         $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'S']);
         Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'I']);                       // 0001 belum masuk (1 Okt)
-        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-13', 'kode' => 'CK']);                      // cuti
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-13', 'kode' => 'DT>', 'menit_terlambat' => 60]); // terlambat tetap hadir
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-10', 'kode' => 'S']);                       // Sabtu, tidak dihitung
-        AbsensiMesin::create(['tanggal' => '2026-10-12', 'nik' => '0004']);                                               // Alpa
+        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-10-15', 'kode' => 'S']);                       // PSD
+        Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-15', 'kode' => 'CK']);                      // PSD, cuti
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-15', 'kode' => 'DT>', 'menit_terlambat' => 60]); // PWD, terlambat tetap hadir
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-14', 'kode' => 'S']);                       // kemarin, tidak ikut harian
+        AbsensiMesin::create(['tanggal' => '2026-10-15', 'nik' => '0004']);                                               // tanpa departemen, Alpa
 
-        // Bawaan: harian = bulan ini sampai hari ini, bulanan = tahun ini sampai bulan ini.
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
-        $harian = collect($resume['harian'])->keyBy('key');
-        $bulanan = collect($resume['bulanan'])->keyBy('key');
 
-        $this->assertSame(['2026-10', 2026], [$resume['bulan'], $resume['tahun']]);
-        $this->assertSame(['2026-10-01', '2026-10-15'], [$resume['harian'][0]['key'], last($resume['harian'])['key']]);
-        $this->assertFalse($harian->has('2026-10-10'));
-        $this->assertTrue(last($resume['harian'])['current']);
-        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 1], $harian['2026-10-12']['perKategori']);
-        $this->assertSame(1, $harian['2026-10-13']['tidakHadir']);
+        // Harian: hari ini, satu batang per departemen (urut nama), tanpa departemen di akhir.
+        $this->assertSame(['PSD', 'PWD', 'Lainnya'], array_column($resume['harian'], 'label'));
+        [$psd, $pwd, $lainnya] = $resume['harian'];
+        $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 0], $psd['perKategori']);
+        $this->assertSame([2, 2], [$psd['total'], $psd['tidakHadir']]);
+        $this->assertSame(0, $pwd['tidakHadir']);
+        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 1], $lainnya['perKategori']);
 
         $this->assertSame(['2026-01', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
-        // Oktober: 11 hari kerja x 4 orang = 44 hari-orang, 1 Alpa + 1 cuti.
+        $bulanan = collect($resume['bulanan'])->keyBy('key');
+        // Oktober: 11 hari kerja x 4 orang = 44 hari-orang.
         $oktober = $bulanan['2026-10'];
         $this->assertTrue($oktober['current']);
         $this->assertSame(44, $oktober['total']);
-        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 1], $oktober['perKategori']);
+        $this->assertSame(['S' => 2, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 1], $oktober['perKategori']);
         $this->assertSame(1, $bulanan['2026-09']['tidakHadir']);
+
+        $this->actingAs($this->hrmsAdmin())->get('/hrms')->assertOk()
+            ->assertSee('Kamis, 15 Okt 2026')
+            ->assertSee('Jumlah karyawan tidak hadir hari ini per departemen.');
     }
 
-    public function test_resume_bisa_difilter_bulan_dan_tahun(): void
+    public function test_resume_bulanan_bisa_difilter_tahun(): void
     {
-        $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2025-03-03', 'kode' => 'S']);
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'I']);
-        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'I']);                       // 0001 belum masuk (1 Okt)
+        Absensi::create(['karyawan_id' => Karyawan::where('nik', '0003')->value('id'), 'tanggal' => '2025-03-03', 'kode' => 'S']);
 
-        $resume = HrmsDashboard::build($this->hrmsAdmin(), '2026-09', '2025')['resume'];
-        $harian = collect($resume['harian'])->keyBy('key');
-
-        // September penuh (22 hari kerja); 30 Sep: 3 orang yang sudah masuk, 1 izin.
-        $this->assertCount(22, $resume['harian']);
-        $this->assertSame(['S' => 0, 'I' => 1, 'CT' => 0, 'WFH' => 0, 'Alpa' => 0], $harian['2026-09-30']['perKategori']);
-        $this->assertSame(3, $harian['2026-09-30']['total']);
-        $this->assertFalse($harian['2026-09-30']['current']);
+        $resume = HrmsDashboard::build($this->hrmsAdmin(), '2025')['resume'];
 
         // 2025: 12 bulan penuh.
         $this->assertCount(12, $resume['bulanan']);
         $this->assertSame(1, collect($resume['bulanan'])->keyBy('key')['2025-03']['tidakHadir']);
         $this->assertSame([2026, 2025], $resume['pilihanTahun']);
-        $this->assertSame(['2026-10', '2026-01'], [array_key_first($resume['pilihanBulan'][2026]), array_key_last($resume['pilihanBulan'][2026])]);
 
-        // Bulan di masa depan, tahun sebelum data pertama, atau format salah = bulan / tahun ini.
-        foreach ([['2026-11', '2024'], ['2026-13', 'abc'], ['2024-05', '2027']] as [$bulan, $tahun]) {
-            $fallback = HrmsDashboard::build($this->hrmsAdmin(), $bulan, $tahun)['resume'];
-            $this->assertSame(['2026-10', 2026], [$fallback['bulan'], $fallback['tahun']]);
+        // Tahun sebelum data pertama, di masa depan, atau format salah = tahun ini.
+        foreach (['2024', '2027', 'abc'] as $tahun) {
+            $this->assertSame(2026, HrmsDashboard::build($this->hrmsAdmin(), $tahun)['resume']['tahun']);
         }
 
-        $this->actingAs($this->hrmsAdmin())->get('/hrms?bulan=2026-09&tahun=2025&bulan[]=x')->assertOk();
-        $this->actingAs($this->hrmsAdmin())->get('/hrms?bulan=2026-09&tahun=2025')->assertOk()
-            ->assertSee('<option value="2026-09" selected', false)
-            ->assertSee('<option value="2025" selected', false)
-            ->assertSee('<input type="hidden" name="tahun" value="2025">', false);
+        $this->actingAs($this->hrmsAdmin())->get('/hrms?tahun[]=x')->assertOk();
+        $this->actingAs($this->hrmsAdmin())->get('/hrms?tahun=2025')->assertOk()
+            ->assertSee('<option value="2025" selected', false);
     }
 
-    public function test_awal_bulan_resume_harian_diisi_hari_kerja_bulan_sebelumnya(): void
-    {
-        // Jumat 2 Okt: baru 2 hari kerja di Oktober, jadi ditambah 8 hari kerja terakhir September (21 - 30 Sep).
-        Carbon::setTestNow('2026-10-02 10:00:00');
-        Absensi::create(['karyawan_id' => Karyawan::where('nik', '0003')->value('id'), 'tanggal' => '2026-09-30', 'kode' => 'S']);
-
-        $harian = HrmsDashboard::build($this->hrmsAdmin())['resume']['harian'];
-
-        $this->assertCount(10, $harian);
-        $this->assertSame(['2026-09-21', '2026-10-02'], [$harian[0]['key'], last($harian)['key']]);
-        $this->assertSame([...array_fill(0, 8, true), false, false], array_column($harian, 'luarBulan'));
-        $this->assertSame(1, $harian[7]['tidakHadir']);
-        $this->assertSame(['21 Sep', '02 Okt'], [$harian[0]['pendek'], last($harian)['pendek']]);
-
-        // Bulan yang sudah punya 10 hari kerja atau lebih tidak ditambah.
-        Carbon::setTestNow('2026-10-15 10:00:00');
-        $this->assertSame([], array_filter(array_column(HrmsDashboard::build($this->hrmsAdmin())['resume']['harian'], 'luarBulan')));
-    }
-
-    public function test_kartu_resume_bisa_dimuat_sendiri_untuk_ganti_filter(): void
+    public function test_kartu_resume_bisa_dimuat_sendiri(): void
     {
         $id = fn (string $nik) => Karyawan::where('nik', $nik)->value('id');
-        Absensi::create(['karyawan_id' => $id('0001'), 'tanggal' => '2026-09-30', 'kode' => 'S']);          // 0001 belum masuk (1 Okt)
-        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-09-30', 'kode' => 'S']);          // PWD
+        Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-15', 'kode' => 'S']);          // PWD
 
-        $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/harian?bulan=2026-09&tahun=2026')->assertOk()
+        $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/harian')->assertOk()
             ->assertSee('Resume Harian')
             ->assertDontSee('Resume Bulanan')
-            ->assertDontSee('Tren Kehadiran (7 Hari)')
-            ->assertSee('<option value="2026-09" selected', false);
+            ->assertDontSee('<select', false)
+            ->assertDontSee('Tren Kehadiran (7 Hari)');
         $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/bulanan?tahun=2026')->assertOk()
             ->assertSee('Resume Bulanan')
-            ->assertDontSee('Resume Harian');
+            ->assertDontSee('Resume Harian')
+            ->assertSee('<option value="2026" selected', false);
         $this->actingAs($this->hrmsAdmin())->get('/hrms/dashboard/resume/lainnya')->assertNotFound();
 
-        // Admin Departemen PSD: sakit karyawan PWD tidak ikut dihitung.
+        // Admin Departemen PSD: hanya batang departemennya, sakit karyawan PWD tidak ikut.
         $deptAdmin = User::factory()->create();
         $deptAdmin->assignRole('hrms', 'dept_admin', $this->psd->id);
-        $this->actingAs($deptAdmin)->get('/hrms/dashboard/resume/harian?bulan=2026-09')->assertOk()
+        $this->assertSame(['PSD'], array_column(HrmsDashboard::build($deptAdmin)['resume']['harian'], 'label'));
+        $this->actingAs($deptAdmin)->get('/hrms/dashboard/resume/harian')->assertOk()
             ->assertSee('data-value="0"', false)
             ->assertDontSee('data-value="1"', false);
     }
