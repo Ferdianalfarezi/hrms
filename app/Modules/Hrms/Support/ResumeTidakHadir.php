@@ -69,7 +69,8 @@ class ResumeTidakHadir
     }
 
     /**
-     * Satu batang per departemen (urut nama) untuk tanggal $tanggal; karyawan tanpa departemen dikumpulkan di batang terakhir.
+     * Satu batang per departemen untuk tanggal $tanggal, urut tidak hadir terbanyak di kiri (sama banyak: urut nama);
+     * karyawan tanpa departemen dikumpulkan di batang "Lainnya" (paling akhir kalau sama banyak).
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -103,7 +104,9 @@ class ResumeTidakHadir
                     $anggota->count(),
                     $perKategori,
                 );
-            })->values();
+            })
+            ->sortByDesc('tidakHadir')
+            ->values();
     }
 
     /**

@@ -396,9 +396,9 @@ class HrmsDashboardTest extends TestCase
 
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
 
-        // Harian: hari ini, satu batang per departemen (urut nama), tanpa departemen di akhir.
-        $this->assertSame(['PSD', 'PWD', 'Lainnya'], array_column($resume['harian'], 'label'));
-        [$psd, $pwd, $lainnya] = $resume['harian'];
+        // Harian: hari ini, satu batang per departemen, tidak hadir terbanyak di kiri.
+        $this->assertSame(['PSD', 'Lainnya', 'PWD'], array_column($resume['harian'], 'label'));
+        [$psd, $lainnya, $pwd] = $resume['harian'];
         $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 0], $psd['perKategori']);
         $this->assertSame([2, 2], [$psd['total'], $psd['tidakHadir']]);
         $this->assertSame(0, $pwd['tidakHadir']);
