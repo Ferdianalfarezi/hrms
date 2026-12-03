@@ -392,25 +392,27 @@ class HrmsDashboardTest extends TestCase
         Absensi::create(['karyawan_id' => $id('0002'), 'tanggal' => '2026-10-15', 'kode' => 'CK']);                      // PSD, cuti
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-15', 'kode' => 'DT>', 'menit_terlambat' => 60]); // PWD, terlambat tetap hadir
         Absensi::create(['karyawan_id' => $id('0003'), 'tanggal' => '2026-10-14', 'kode' => 'S']);                       // kemarin, tidak ikut harian
-        AbsensiMesin::create(['tanggal' => '2026-10-15', 'nik' => '0004']);                                               // tanpa departemen, Alpa
+        Absensi::create(['karyawan_id' => $id('0004'), 'tanggal' => '2026-10-15', 'kode' => 'WFH']);                     // tanpa departemen
+        $this->karyawan('0005', 'Eko Mesin', $this->pwd, 'Tetap', 'Laki-laki', masuk: '2010-01-01', lahir: '1985-01-01');
+        AbsensiMesin::create(['tanggal' => '2026-10-15', 'nik' => '0005']);                                               // PWD, belum ada kode: Alpa hanya di bulanan
 
         $resume = HrmsDashboard::build($this->hrmsAdmin())['resume'];
 
-        // Harian: hari ini, satu batang per departemen, tidak hadir terbanyak di kiri.
+        // Harian: hari ini, satu batang per departemen, tidak hadir terbanyak di kiri; hanya kode di tabel absensi (mesin tidak ikut).
         $this->assertSame(['PSD', 'Lainnya', 'PWD'], array_column($resume['harian'], 'label'));
         [$psd, $lainnya, $pwd] = $resume['harian'];
         $this->assertSame(['S' => 1, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 0], $psd['perKategori']);
         $this->assertSame([2, 2], [$psd['total'], $psd['tidakHadir']]);
         $this->assertSame(0, $pwd['tidakHadir']);
-        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 0, 'Alpa' => 1], $lainnya['perKategori']);
+        $this->assertSame(['S' => 0, 'I' => 0, 'CT' => 0, 'WFH' => 1, 'Alpa' => 0], $lainnya['perKategori']);
 
         $this->assertSame(['2026-01', '2026-10'], [$resume['bulanan'][0]['key'], last($resume['bulanan'])['key']]);
         $bulanan = collect($resume['bulanan'])->keyBy('key');
-        // Oktober: 11 hari kerja x 4 orang = 44 hari-orang.
+        // Oktober: 11 hari kerja x 5 orang = 55 hari-orang.
         $oktober = $bulanan['2026-10'];
         $this->assertTrue($oktober['current']);
-        $this->assertSame(44, $oktober['total']);
-        $this->assertSame(['S' => 2, 'I' => 0, 'CT' => 1, 'WFH' => 0, 'Alpa' => 1], $oktober['perKategori']);
+        $this->assertSame(55, $oktober['total']);
+        $this->assertSame(['S' => 2, 'I' => 0, 'CT' => 1, 'WFH' => 1, 'Alpa' => 1], $oktober['perKategori']);
         $this->assertSame(1, $bulanan['2026-09']['tidakHadir']);
 
         $this->actingAs($this->hrmsAdmin())->get('/hrms')->assertOk()

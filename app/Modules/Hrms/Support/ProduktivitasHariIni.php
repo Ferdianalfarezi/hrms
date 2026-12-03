@@ -30,7 +30,7 @@ class ProduktivitasHariIni
 
     /**
      * Karyawan yang tidak hadir pada tanggal itu saja: kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan (Alpa).
-     * Dipakai juga chip Laporan Absensi Harian dan grafik Resume Harian per departemen supaya angkanya sama.
+     * Dipakai juga chip Laporan Absensi Harian.
      *
      * @param  Collection<int, Karyawan>  $karyawans
      * @return array<int, string> karyawan_id => kategori

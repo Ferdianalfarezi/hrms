@@ -11,8 +11,9 @@ use Illuminate\Support\Collection;
 
 /**
  * Resume karyawan tidak hadir per kategori (Sakit, Izin, Cuti, WFH, Alpa) untuk grafik batang di dashboard HRMS:
- * hari ini per departemen dan per bulan dalam satu tahun (hari kerja Senin - Jumat). Tidak hadir = kode tidak hadir dari
- * admin, atau tidak absen di mesin dan belum ada keterangan (Alpa). Hanya karyawan yang sudah masuk pada tanggal itu yang dihitung.
+ * - Harian: hari ini per departemen, seperti Japan Resume (hanya kode tidak hadir di tabel absensi tanggal itu).
+ * - Bulanan: per bulan dalam satu tahun (hari kerja Senin - Jumat); tidak hadir = kode tidak hadir dari admin, atau tidak
+ *   absen di mesin dan belum ada keterangan (Alpa). Hanya karyawan yang sudah masuk pada tanggal itu yang dihitung.
  */
 class ResumeTidakHadir
 {
@@ -69,16 +70,22 @@ class ResumeTidakHadir
     }
 
     /**
-     * Satu batang per departemen untuk tanggal $tanggal, urut tidak hadir terbanyak di kiri (sama banyak: urut nama);
+     * Satu batang per departemen untuk tanggal $tanggal (kode tidak hadir dari tabel absensi saja), urut tidak hadir terbanyak di kiri (sama banyak: urut nama);
      * karyawan tanpa departemen dikumpulkan di batang "Lainnya" (paling akhir kalau sama banyak).
      *
      * @return Collection<int, array<string, mixed>>
      */
     private static function perDepartemen(Closure $visible, Carbon $tanggal): Collection
     {
-        // Sama seperti chip Laporan Absensi Harian: semua karyawan, data tanggal itu saja (shift malam sebelumnya tidak ikut).
-        $karyawans = $visible()->with('department:id,name')->get(['id', 'nik', 'group', 'department_id']);
-        $tidakHadir = ProduktivitasHariIni::tidakHadirPada($tanggal, $karyawans->keyBy('id'));
+        // Seperti Japan Resume: hanya kode tidak hadir di tabel absensi pada tanggal itu (data mesin absen / Alpa otomatis
+        // dan shift malam tanggal sebelumnya tidak ikut).
+        $karyawans = $visible()->with('department:id,name')->get(['id', 'department_id']);
+        $tidakHadir = Absensi::whereIn('karyawan_id', $karyawans->pluck('id'))
+            ->whereDate('tanggal', $tanggal->toDateString())
+            ->whereIn('kode', Absensi::kodeTidakHadir())
+            ->get(['karyawan_id', 'kode'])
+            ->mapWithKeys(fn (Absensi $absensi) => [$absensi->karyawan_id => Absensi::kategori($absensi->kode)])
+            ->all();
 
         return $karyawans
             ->groupBy(fn (Karyawan $karyawan) => $karyawan->department?->name ?? '')
