@@ -7,6 +7,7 @@ use App\Modules\Hrms\Models\Karyawan;
 use App\Modules\Hrms\Policies\KaryawanPolicy;
 use App\Modules\Hrms\Support\JenjangPenilaian;
 use App\Modules\Sms\Support\KaryawanPicker;
+use App\Support\ModuleMenu;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -112,43 +113,6 @@ class AppServiceProvider extends ServiceProvider
      */
     private function moduleTabs(): array
     {
-        $module = Str::before((string) request()->route()?->getName(), '.');
-        $menuFile = app_path('Modules/'.ucfirst($module).'/menu.php');
-
-        if ($module === '' || ! is_file($menuFile)) {
-            return [];
-        }
-
-        return $this->menuItems(require $menuFile);
-    }
-
-    /**
-     * Item dengan kunci "can" hanya tampil kalau user lolos gate tersebut, mis. ['manage-module', 'hrms'].
-     * Item dengan "children" jadi dropdown; kalau anaknya tinggal satu, tampil sebagai tab biasa.
-     * Item dengan "badge" (closure) menampilkan angka notifikasi; tab dropdown menjumlahkan badge anaknya.
-     */
-    private function menuItems(array $items): array
-    {
-        return collect($items)
-            ->filter(fn (array $item) => (! isset($item['can']) || Gate::allows(...$item['can']))
-                && (! isset($item['cannot']) || Gate::denies(...$item['cannot'])))
-            ->map(function (array $item) {
-                $children = isset($item['children']) ? $this->menuItems($item['children']) : [];
-
-                if (isset($item['children']) && $children === []) {
-                    return null;
-                }
-
-                $badge = isset($item['badge']) ? (int) ($item['badge'])() : 0;
-
-                return [
-                    'label' => __($item['label']),
-                    'url' => $children[0]['url'] ?? route($item['route']),
-                    'target' => $item['target'] ?? null,
-                    'active' => request()->routeIs($item['active']),
-                    'badge' => $badge + array_sum(array_column($children, 'badge')),
-                    'children' => count($children) > 1 ? $children : [],
-                ];
-            })->filter()->values()->all();
+        return ModuleMenu::items(Str::before((string) request()->route()?->getName(), '.'));
     }
 }

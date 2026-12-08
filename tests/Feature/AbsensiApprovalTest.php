@@ -132,6 +132,26 @@ class AbsensiApprovalTest extends TestCase
         $this->assertSame(AbsensiApproval::STATUS_APPROVED, $approval->fresh()->status);
     }
 
+    public function test_pending_approvals_show_action_toast_for_hrms_admin_only(): void
+    {
+        $toastId = 'data-toast="action-hrms-'.md5(route('hrms.absensi.approval')).'-1"';
+        $absensi = $this->alpa($this->andi);
+        $approval = AbsensiApproval::create([
+            'absensi_id' => $absensi->id, 'karyawan_id' => $this->andi->id,
+            'tanggal_lama' => '2026-10-15', 'kode_lama' => 'A', 'tanggal_baru' => '2026-10-15', 'kode_baru' => 'S',
+            'alasan' => 'Sakit', 'status' => AbsensiApproval::STATUS_PENDING, 'requested_by' => $this->deptAdmin->id,
+        ]);
+
+        $this->actingAs($this->hrmsAdmin)->get(route('hrms.dashboard'))->assertOk()->assertSee($toastId, false);
+        $this->actingAs($this->hrmsAdmin)->get(route('notifications.toasts'))->assertOk()
+            ->assertSee($toastId, false)
+            ->assertSee('Absensi · Approval');
+        $this->actingAs($this->deptAdmin)->get(route('notifications.toasts'))->assertOk()->assertDontSee('Absensi · Approval');
+
+        $approval->update(['status' => AbsensiApproval::STATUS_APPROVED]);
+        $this->actingAs($this->hrmsAdmin)->get(route('notifications.toasts'))->assertOk()->assertDontSee('Absensi · Approval');
+    }
+
     public function test_rejected_change_keeps_original_data(): void
     {
         $absensi = $this->alpa($this->andi);

@@ -109,7 +109,10 @@
 {{-- Notifikasi (mis. absensi belum ada keterangan) di pojok kanan bawah; baru hilang setelah ditutup dengan tombol ×. --}}
 {{-- Dicek ulang otomatis tiap 15 detik (lihat hrToasts di layouts.base), jadi notifikasi baru muncul tanpa refresh. --}}
 <div class="toast-stack" id="toast-stack" aria-live="polite" data-poll-url="{{ route('notifications.toasts') }}">
-    @include('partials.toasts', ['toasts' => auth()->user()->unreadNotifications])
+    @include('partials.toast-stack', [
+        'actions' => \App\Support\ModuleMenu::pendingActions(auth()->user()),
+        'toasts' => auth()->user()->unreadNotifications,
+    ])
 </div>
 <script>hrToasts.prepare(document.getElementById('toast-stack'));</script>
 @endsection

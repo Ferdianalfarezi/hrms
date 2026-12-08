@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ModuleMenu;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -9,11 +10,14 @@ use Illuminate\View\View;
 class NotificationController extends Controller
 {
     /**
-     * Toast notifikasi yang belum ditutup, untuk polling dari layout.
+     * Toast menu yang menunggu tindakan + notifikasi yang belum ditutup, untuk polling dari layout.
      */
     public function toasts(Request $request): View
     {
-        return view('partials.toasts', ['toasts' => $request->user()->unreadNotifications]);
+        return view('partials.toast-stack', [
+            'actions' => ModuleMenu::pendingActions($request->user()),
+            'toasts' => $request->user()->unreadNotifications,
+        ]);
     }
 
     /**

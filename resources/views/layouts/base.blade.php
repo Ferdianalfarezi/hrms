@@ -726,15 +726,18 @@
         })();
 
         // Tombol × pada toast notifikasi: tandai sudah dibaca di server, lalu hilangkan.
+        // Toast "menunggu tindakan" tidak punya read-url: cukup diingat di browser sampai jumlahnya berubah.
         document.addEventListener('click', function (event) {
             var button = event.target.closest('[data-toast-close]');
             if (!button) return;
 
             var toast = button.closest('[data-toast]');
-            fetch(toast.dataset.readUrl, {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
-            });
+            if (toast.dataset.readUrl) {
+                fetch(toast.dataset.readUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json' },
+                });
+            }
             // Diingat juga di browser, supaya tidak muncul lagi dari cache Turbo saat tombol Back ditekan.
             try {
                 var closed = JSON.parse(sessionStorage.getItem('toast-closed') || '[]');
