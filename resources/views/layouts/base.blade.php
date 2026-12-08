@@ -243,10 +243,15 @@
         .pagination li.active > * { background: var(--navy); border-color: var(--navy); color: #fff; }
 
         /* Toast notifikasi pojok kanan bawah (gaya kartu kaca seperti dashboard) */
+        /* Kontainer menempel ke tepi layar, dengan padding lebar di atas & kiri supaya shadow toast tidak terpotong
+           oleh area scroll (kalau terpotong, tampak kotak biru bersudut tajam). Area kosongnya tembus klik. */
         .toast-stack {
-            position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(350px, calc(100% - 32px));
-            display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 40px); overflow-y: auto; padding: 6px;
+            position: fixed; right: 0; bottom: 0; z-index: 60; width: min(422px, 100%);
+            display: flex; flex-direction: column; gap: 12px; max-height: 100vh; overflow-y: auto; scrollbar-width: none;
+            padding: 40px 20px 20px 52px; pointer-events: none;
         }
+        .toast-stack::-webkit-scrollbar { display: none; }
+        .toast-stack > * { pointer-events: auto; }
         .toast {
             padding: 16px; border-radius: var(--radius); background: rgba(255, 255, 255, .92);
             border: 1px solid rgba(255, 255, 255, .95); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
@@ -289,7 +294,7 @@
             background: var(--navy); color: #fff; font-size: 13px; font-weight: 600; transition: background .15s, gap .15s;
         }
         .toast-btn:hover { background: var(--navy-deep); gap: 9px; }
-        @media (max-width: 720px) { .toast-stack { right: 12px; bottom: 12px; } }
+        @media (max-width: 720px) { .toast-stack { padding: 40px 12px 12px 12px; } }
 
         /* Progress bar Turbo saat pindah halaman */
         .turbo-progress-bar { height: 3px; background: var(--primary); }
