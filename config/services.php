@@ -33,6 +33,15 @@ return [
         'path' => env('GHOSTSCRIPT_PATH'),
     ],
 
+    // Estimasi jarak peminjaman kendaraan (HRMS) lewat OpenStreetMap: Nominatim untuk cari alamat, OSRM untuk rute jalan.
+    // Titik asal = lokasi pabrik; isi koordinatnya di .env (klik kanan lokasi di Google Maps untuk menyalin lat, lng).
+    'kendaraan' => [
+        'asal_lat' => env('KENDARAAN_ASAL_LAT'),
+        'asal_lng' => env('KENDARAAN_ASAL_LNG'),
+        'nominatim_url' => env('KENDARAAN_NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
+        'osrm_url' => env('KENDARAAN_OSRM_URL', 'https://router.project-osrm.org'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -51,6 +51,19 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('penilaian-tahunan', fn (User $user) => $user->isModuleAdmin('hrms')
             || JenjangPenilaian::rank(JenjangPenilaian::userLevel($user)) >= JenjangPenilaian::RANK['asst_leader']);
 
+        // Kendaraan (HRMS): Admin Departemen mengajukan, Admin HRMS approve, Admin HRMS / Admin Driver menyerahkan mobil
+        // & menutup, Security scan keluar / masuk gerbang di layar andon (scan masuk sekaligus menutup).
+        Gate::define('kendaraan', fn (User $user) => $user->canAccessApplication('hrms')
+            && ($user->isModuleAdmin('hrms') || in_array($user->roleFor('hrms')?->code, ['dept_admin', 'driver_admin', 'security'], true)));
+        Gate::define('kendaraan-ajukan', fn (User $user) => $user->isModuleAdmin('hrms') || $user->managedDepartmentIds() !== []);
+        Gate::define('kendaraan-armada', fn (User $user) => $user->isModuleAdmin('hrms')
+            || ($user->canAccessApplication('hrms') && $user->roleFor('hrms')?->code === 'driver_admin'));
+        Gate::define('kendaraan-scan', fn (User $user) => Gate::forUser($user)->allows('kendaraan-armada')
+            || ($user->canAccessApplication('hrms') && $user->roleFor('hrms')?->code === 'security'));
+        // Admin Driver & Security hanya memakai menu Kendaraan di HRMS (Dashboard, Karyawan, Absensi disembunyikan).
+        Gate::define('kendaraan-saja', fn (User $user) => ! $user->isModuleAdmin('hrms')
+            && in_array($user->roleFor('hrms')?->code, ['driver_admin', 'security'], true));
+
         Gate::policy(Karyawan::class, KaryawanPolicy::class);
 
         // Nama karyawan diubah: label PIC / Patroler di temuan SMS yang memilih karyawan itu ikut diperbarui.
@@ -131,6 +144,7 @@ class AppServiceProvider extends ServiceProvider
                 return [
                     'label' => __($item['label']),
                     'url' => $children[0]['url'] ?? route($item['route']),
+                    'target' => $item['target'] ?? null,
                     'active' => request()->routeIs($item['active']),
                     'badge' => $badge + array_sum(array_column($children, 'badge')),
                     'children' => count($children) > 1 ? $children : [],

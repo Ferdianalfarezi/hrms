@@ -375,7 +375,7 @@ class AbsensiController extends Controller
             'keterangan' => [Rule::requiredIf(fn () => $request->input('pilihan_alasan') === Absensi::ALASAN_LAIN), 'nullable', 'string', 'max:255'],
             ...($approval ? [
                 'alasan' => ['required', 'string', 'max:1000'],
-                'evidence' => [Rule::requiredIf(fn () => Absensi::isSakit($request->input('kode'))), 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+                'evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             ] : []),
         ], [
             'karyawan_id.required' => __('Pilih karyawan.'),
@@ -388,7 +388,6 @@ class AbsensiController extends Controller
             'keterangan.required' => __('Keterangan wajib diisi kalau alasan "Lain-lain".'),
             'alasan.required' => __('Alasan perubahan wajib diisi.'),
             'alasan.max' => __('Alasan maksimal 1000 karakter.'),
-            'evidence.required' => __('Perubahan ke kode sakit wajib melampirkan surat dokter.'),
             'evidence.mimes' => __('Evidence harus berupa gambar (JPG/PNG) atau PDF.'),
             'evidence.max' => __('Ukuran evidence maksimal 5 MB.'),
             ...$this->menitMessages($request),

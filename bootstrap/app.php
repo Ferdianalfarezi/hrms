@@ -29,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Pilihan tampilan Kartu / List menu ISO ditulis langsung oleh JavaScript, jadi tidak dienkripsi.
         $middleware->encryptCookies(except: ['iso_view']);
+
+        // Scan gerbang kendaraan publik tanpa login (layar kiosk dibiarkan terbuka berhari-hari): token CSRF bisa kedaluwarsa
+        // bersama sesi, dan karena endpoint-nya memang terbuka, CSRF tidak menambah perlindungan.
+        $middleware->validateCsrfTokens(except: ['gerbang/kendaraan/scan']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

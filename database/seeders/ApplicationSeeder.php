@@ -18,7 +18,8 @@ class ApplicationSeeder extends Seeder
                 'description' => 'Human Resource Management System',
                 'sort_order' => 1,
                 // dept_admin hanya melihat & mengelola karyawan di departemen yang dipilihkan untuknya.
-                'roles' => ['admin' => 'Admin HRMS', 'dept_admin' => 'Admin Departemen'],
+                // driver_admin menyerahkan mobil & menutup peminjaman kendaraan, security scan keluar / masuk gerbang.
+                'roles' => ['admin' => 'Admin HRMS', 'dept_admin' => 'Admin Departemen', 'driver_admin' => 'Admin Driver', 'security' => 'Security'],
             ],
             'sms' => [
                 'name' => 'Safety',

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortalController;
+use App\Modules\Hrms\Controllers\KendaraanAndonController;
 use App\Modules\Hrms\Controllers\VerifikasiPenilaianController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,14 @@ Route::get('/locale/{locale}', LocaleController::class)->name('locale.switch');
 Route::get('/verifikasi/penilaian/{kode}', VerifikasiPenilaianController::class)
     ->middleware('throttle:60,1')
     ->name('verifikasi.penilaian');
+
+// Gerbang kendaraan (HRMS) tanpa login: andon untuk TV monitor dan halaman scan untuk perangkat Security di pos.
+Route::prefix('gerbang/kendaraan')->name('kendaraan.')->group(function () {
+    Route::get('/', [KendaraanAndonController::class, 'index'])->name('andon');
+    Route::get('rows', [KendaraanAndonController::class, 'rows'])->middleware('throttle:120,1')->name('andon.rows');
+    Route::get('scan', [KendaraanAndonController::class, 'scanPage'])->name('scan');
+    Route::post('scan', [KendaraanAndonController::class, 'scan'])->middleware('throttle:60,1')->name('scan.store');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');

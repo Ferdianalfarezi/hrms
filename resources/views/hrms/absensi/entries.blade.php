@@ -415,12 +415,11 @@
         var kodeSakit = {{ Js::from($kodeSakit) }};
         var editing = false;
 
-        // Kolom menit untuk DT / PC; surat dokter wajib saat mengajukan perubahan ke kode sakit.
+        // Kolom menit untuk DT / PC; hint surat dokter saat mengajukan perubahan ke kode sakit (upload tetap opsional).
         function syncKode() {
             var kode = form.elements.kode.value;
             modal.querySelector('[data-menit-field]').hidden = !aturKolomMenit(kode, modal.querySelector('[data-menit-label]'), form.elements.menit_terlambat);
             var sakit = editing && kodeSakit.indexOf(kode) !== -1;
-            form.elements.evidence.required = sakit;
             modal.querySelector('[data-evidence-hint]').textContent = sakit
                 ? __t('(wajib: surat dokter, JPG/PNG/PDF maks. 5 MB)') : __t('(opsional, JPG/PNG/PDF maks. 5 MB)');
         }

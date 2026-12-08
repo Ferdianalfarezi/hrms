@@ -81,13 +81,20 @@ class AbsensiApprovalTest extends TestCase
         $this->assertSame(1, AbsensiApproval::count());
     }
 
-    public function test_edit_requires_reason_and_sick_code_requires_doctor_letter(): void
+    public function test_edit_requires_reason_but_doctor_letter_is_optional(): void
     {
         $absensi = $this->alpa($this->andi);
 
         $this->actingAs($this->deptAdmin)->put(route('hrms.absensi.entries.update', $absensi), ['tanggal' => '2026-10-15', 'kode' => 'SD'])
-            ->assertSessionHasErrors(['alasan', 'evidence']);
+            ->assertSessionHasErrors('alasan')
+            ->assertSessionDoesntHaveErrors('evidence');
         $this->assertSame(0, AbsensiApproval::count());
+
+        $this->actingAs($this->deptAdmin)->put(route('hrms.absensi.entries.update', $absensi), [
+            'tanggal' => '2026-10-15', 'kode' => 'SD', 'alasan' => 'Surat dokter menyusul',
+        ])->assertSessionHasNoErrors();
+        $this->assertNull(AbsensiApproval::sole()->evidence_path);
+        AbsensiApproval::query()->delete();
 
         $this->actingAs($this->deptAdmin)->put(route('hrms.absensi.entries.update', $absensi), [
             'tanggal' => '2026-10-15', 'kode' => 'SD', 'alasan' => 'Sakit tifus',

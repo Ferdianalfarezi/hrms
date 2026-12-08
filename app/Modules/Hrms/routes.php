@@ -11,6 +11,8 @@ use App\Modules\Hrms\Controllers\AbsensiResumeController;
 use App\Modules\Hrms\Controllers\DashboardController;
 use App\Modules\Hrms\Controllers\DepartmentController;
 use App\Modules\Hrms\Controllers\KaryawanController;
+use App\Modules\Hrms\Controllers\MobilController;
+use App\Modules\Hrms\Controllers\PeminjamanKendaraanController;
 use App\Modules\Hrms\Controllers\PenilaianTahunanController;
 use App\Modules\Hrms\Controllers\PenilaianTokenController;
 use Illuminate\Support\Facades\Route;
@@ -87,3 +89,22 @@ Route::post('penilaian/token', [PenilaianTokenController::class, 'store'])->name
 Route::get('penilaian/token/approval', [PenilaianTokenController::class, 'index'])->name('penilaian.token.approval');
 Route::post('penilaian/token/{tokenRequest}/approve', [PenilaianTokenController::class, 'approve'])->name('penilaian.token.approve');
 Route::post('penilaian/token/{tokenRequest}/reject', [PenilaianTokenController::class, 'reject'])->name('penilaian.token.reject');
+
+// Kendaraan: Admin Departemen mengajukan, Admin HRMS approve, Admin HRMS / Admin Driver menyerahkan mobil & close,
+// Security scan keluar / masuk di halaman gerbang publik (routes/web.php), scan masuk sekaligus close.
+Route::get('kendaraan', [PeminjamanKendaraanController::class, 'index'])->name('kendaraan.index');
+Route::get('kendaraan/history', [PeminjamanKendaraanController::class, 'history'])->name('kendaraan.history');
+Route::get('kendaraan/karyawan-options', [PeminjamanKendaraanController::class, 'karyawanOptions'])->name('kendaraan.karyawan-options');
+// Cari lokasi & estimasi jarak lewat OpenStreetMap (dibatasi supaya tidak membebani server publiknya).
+Route::get('kendaraan/lokasi', [PeminjamanKendaraanController::class, 'lokasi'])->middleware('throttle:30,1')->name('kendaraan.lokasi');
+Route::get('kendaraan/estimasi', [PeminjamanKendaraanController::class, 'estimasi'])->middleware('throttle:30,1')->name('kendaraan.estimasi');
+Route::post('kendaraan', [PeminjamanKendaraanController::class, 'store'])->name('kendaraan.store');
+Route::post('kendaraan/{peminjaman}/cancel', [PeminjamanKendaraanController::class, 'cancel'])->name('kendaraan.cancel');
+Route::post('kendaraan/{peminjaman}/approve', [PeminjamanKendaraanController::class, 'approve'])->name('kendaraan.approve');
+Route::post('kendaraan/{peminjaman}/reject', [PeminjamanKendaraanController::class, 'reject'])->name('kendaraan.reject');
+Route::post('kendaraan/{peminjaman}/assign', [PeminjamanKendaraanController::class, 'assign'])->name('kendaraan.assign');
+Route::post('kendaraan/{peminjaman}/close', [PeminjamanKendaraanController::class, 'close'])->name('kendaraan.close');
+// Master mobil + cetak stiker QR statis yang ditempel di mobil (Admin HRMS / Admin Driver).
+Route::get('kendaraan-mobil/qr', [MobilController::class, 'qr'])->name('kendaraan.mobil.qr');
+Route::resource('kendaraan-mobil', MobilController::class)->only(['index', 'store', 'update', 'destroy'])
+    ->parameters(['kendaraan-mobil' => 'mobil'])->names('kendaraan.mobil');

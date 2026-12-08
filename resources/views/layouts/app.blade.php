@@ -23,7 +23,8 @@
                             </button>
                             <div class="subtab-menu" role="menu">
                                 @foreach ($tab['children'] as $child)
-                                    <a href="{{ $child['url'] }}" role="menuitem" @class(['active' => $child['active']])>
+                                    <a href="{{ $child['url'] }}" role="menuitem" @class(['active' => $child['active']])
+                                       @if ($child['target']) target="{{ $child['target'] }}" rel="noopener" data-turbo="false" @endif>
                                         {{ $child['label'] }}
                                         @if ($child['badge'] > 0)
                                             <span class="menu-badge">{{ $child['badge'] > 99 ? '99+' : $child['badge'] }}</span>
@@ -33,7 +34,8 @@
                             </div>
                         </div>
                     @else
-                        <a href="{{ $tab['url'] }}" @class(['subtab', 'active' => $tab['active']])>
+                        <a href="{{ $tab['url'] }}" @class(['subtab', 'active' => $tab['active']])
+                           @if ($tab['target']) target="{{ $tab['target'] }}" rel="noopener" data-turbo="false" @endif>
                             {{ $tab['label'] }}
                             @if ($tab['badge'] > 0)
                                 <span class="menu-badge" title="{{ $tab['badge'] }} menunggu tindakan">{{ $tab['badge'] > 99 ? '99+' : $tab['badge'] }}</span>
