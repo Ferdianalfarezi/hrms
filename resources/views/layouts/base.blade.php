@@ -77,8 +77,9 @@
             flex: none; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--line-strong);
             background: var(--glass); font-weight: 600; font-size: 15px;
         }
+        /* Toggle modul tidak pernah menyusut; kalau sempit, menu modul (.subtabs) yang di-scroll. */
         .tabs {
-            flex: 1; display: flex; justify-content: flex-end; gap: 4px; overflow-x: auto; scrollbar-width: none;
+            flex: none; margin-left: auto; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
         }
         .tabs::-webkit-scrollbar { display: none; }
         .tabs-inner { position: relative; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(255,255,255,.9); }
@@ -115,23 +116,40 @@
         .icon-btn svg { width: 18px; height: 18px; }
         @media (max-width: 900px) {
             .topbar { flex-wrap: wrap; }
-            .tabs { order: 3; flex-basis: 100%; justify-content: flex-start; }
+            .tabs { order: 3; flex: 1 1 100%; margin-left: 0; }
             .top-actions { margin-left: auto; }
         }
 
         /* Tab menu modul (baris kedua) */
         /* Sebaris dengan brand di topbar. */
-        .subtabs { display: flex; align-items: center; gap: 0 22px; margin-left: 8px; position: relative; z-index: 20; }
+        /* Bisa di-scroll kiri-kanan (roda mouse juga) kalau tidak muat; tombol panah muncul di sisi yang masih ada isinya. */
+        .subtabs-wrap { position: relative; flex: 0 1 auto; min-width: 0; display: flex; margin-left: 8px; }
+        .subtabs {
+            flex: 1; min-width: 0; display: flex; align-items: center; gap: 0 22px;
+            overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; scroll-behavior: smooth;
+        }
+        .subtabs::-webkit-scrollbar { display: none; }
+        .subtabs-arrow {
+            position: absolute; top: 50%; z-index: 2; width: 28px; height: 28px; margin-top: -14px; display: none; place-items: center; padding: 0; cursor: pointer;
+            border-radius: 50%; border: 1px solid rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .92); color: var(--muted);
+            box-shadow: 0 2px 8px rgba(30, 64, 175, .18);
+        }
+        .subtabs-arrow:hover { color: var(--primary); }
+        .subtabs-arrow svg { width: 14px; height: 14px; }
+        .subtabs-arrow[data-dir="-1"] { left: -6px; }
+        .subtabs-arrow[data-dir="1"] { right: -6px; }
+        .subtabs-wrap.can-left .subtabs-arrow[data-dir="-1"], .subtabs-wrap.can-right .subtabs-arrow[data-dir="1"] { display: grid; }
         @media (max-width: 900px) {
-            .subtabs { order: 4; flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+            .subtabs-wrap { order: 4; flex-basis: 100%; margin-left: 0; }
         }
         .subtab { padding: 10px 2px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
         .subtab:hover { color: var(--text); }
         .subtab.active { color: var(--navy); border-bottom-color: var(--navy); font-weight: 600; }
         button.subtab { display: inline-flex; align-items: center; gap: 4px; background: none; border-width: 0 0 2px; border-style: solid; font-family: inherit; cursor: pointer; }
-        .subtab-drop { position: relative; display: flex; }
+        /* Dropdown diposisikan relatif ke .subtabs-wrap (lihat hrSubtabs) supaya tidak ikut terpotong area scroll .subtabs. */
+        .subtab-drop { display: flex; }
         .subtab-menu {
-            position: absolute; top: 100%; left: -8px; min-width: 150px; padding: 6px; margin-top: 4px; display: none;
+            position: absolute; z-index: 20; top: 100%; left: 0; min-width: 150px; padding: 6px; display: none;
             background: #fff; border-radius: var(--radius-sm); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(30, 64, 175, .14);
         }
         /* Jembatan tak terlihat supaya dropdown tidak tertutup saat kursor turun dari tab ke menu. */
@@ -634,6 +652,77 @@
             });
 
             return { sync: sync };
+        })();
+
+        // Menu modul yang tidak muat: scroll kiri-kanan (roda mouse / tombol panah), tab aktif digeser ke area terlihat,
+        // dan dropdown diposisikan di bawah tombolnya relatif ke .subtabs-wrap supaya tidak terpotong area scroll.
+        window.hrSubtabs = window.hrSubtabs || (function () {
+            function update(wrap) {
+                var nav = wrap.querySelector('.subtabs');
+                var max = nav.scrollWidth - nav.clientWidth;
+                wrap.classList.toggle('can-left', nav.scrollLeft > 1);
+                wrap.classList.toggle('can-right', nav.scrollLeft < max - 1);
+            }
+
+            function init() {
+                document.querySelectorAll('.subtabs-wrap').forEach(function (wrap) {
+                    var nav = wrap.querySelector('.subtabs');
+                    var active = nav.querySelector('.subtab.active');
+                    if (active) {
+                        var view = nav.getBoundingClientRect();
+                        var tab = active.getBoundingClientRect();
+                        if (tab.left < view.left || tab.right > view.right) {
+                            nav.style.scrollBehavior = 'auto';
+                            nav.scrollLeft += tab.left - view.left - 24;
+                            nav.style.scrollBehavior = '';
+                        }
+                    }
+                    update(wrap);
+                });
+            }
+
+            function placeMenu(drop) {
+                var wrap = drop.closest('.subtabs-wrap');
+                var menu = drop.querySelector('.subtab-menu');
+                if (!wrap || !menu) return;
+                var box = wrap.getBoundingClientRect();
+                var button = drop.firstElementChild.getBoundingClientRect();
+                menu.style.top = (button.bottom - box.top + 4) + 'px';
+                menu.style.left = (button.left - box.left - 8) + 'px';
+            }
+
+            document.addEventListener('mouseover', function (event) {
+                var drop = event.target.closest && event.target.closest('.subtab-drop');
+                if (drop) placeMenu(drop);
+            });
+            document.addEventListener('focusin', function (event) {
+                var drop = event.target.closest && event.target.closest('.subtab-drop');
+                if (drop) placeMenu(drop);
+            });
+            document.addEventListener('scroll', function (event) {
+                var wrap = event.target.closest && event.target.closest('.subtabs-wrap');
+                if (wrap) update(wrap);
+            }, true);
+            // Roda mouse vertikal menggeser menu ke samping selama masih ada isi yang tersembunyi.
+            document.addEventListener('wheel', function (event) {
+                var nav = event.target.closest && event.target.closest('.subtabs');
+                if (!nav || Math.abs(event.deltaX) > Math.abs(event.deltaY) || nav.scrollWidth <= nav.clientWidth) return;
+                event.preventDefault();
+                nav.style.scrollBehavior = 'auto';
+                nav.scrollLeft += event.deltaY;
+                nav.style.scrollBehavior = '';
+            }, { passive: false });
+            document.addEventListener('click', function (event) {
+                var arrow = event.target.closest('.subtabs-arrow');
+                if (!arrow) return;
+                var nav = arrow.parentElement.querySelector('.subtabs');
+                nav.scrollBy({ left: Number(arrow.dataset.dir) * nav.clientWidth * 0.6 });
+            });
+            document.addEventListener('turbo:load', init);
+            document.addEventListener('DOMContentLoaded', init);
+            window.addEventListener('resize', init);
+
+            return { init: init };
         })();
 
         // Tombol × pada toast notifikasi: tandai sudah dibaca di server, lalu hilangkan.

@@ -9,6 +9,10 @@
 
         {{-- Menu modul sebaris dengan brand. --}}
         @if (count($moduleTabs) > 1)
+            <div class="subtabs-wrap">
+            <button type="button" class="subtabs-arrow" data-dir="-1" aria-label="{{ __('Geser menu ke kiri') }}" tabindex="-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
             <nav class="subtabs" aria-label="{{ __('Menu modul') }}">
                 @foreach ($moduleTabs as $tab)
                     @if ($tab['children'])
@@ -44,6 +48,10 @@
                     @endif
                 @endforeach
             </nav>
+            <button type="button" class="subtabs-arrow" data-dir="1" aria-label="{{ __('Geser menu ke kanan') }}" tabindex="-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            </div>
         @endif
 
         <nav class="tabs" aria-label="{{ __('Menu utama') }}">
