@@ -124,7 +124,6 @@
     $fields = ['karyawan_id', 'tanggal', 'sampai', 'kode', 'menit_terlambat', 'pilihan_alasan', 'keterangan', 'alasan'];
     // Kode yang seharusnya punya menit (DT / PC): ditandai kalau menitnya belum diisi.
     $kodeTerlambat = [...\App\Modules\Hrms\Models\Absensi::KODE_TERLAMBAT, ...\App\Modules\Hrms\Models\Absensi::KODE_PULANG_CEPAT];
-    $kodeSakit = \App\Modules\Hrms\Models\Absensi::KODE_SAKIT;
 @endphp
 
 <div class="ent-head">
@@ -333,7 +332,7 @@
                         @error('alasan') <div class="field-error">{{ $message }}</div> @enderror
                     </div>
                     <div>
-                        <label for="f-evidence">{{ __('Evidence') }} <span class="muted" data-evidence-hint>{{ __('(opsional, JPG/PNG/PDF maks. 5 MB)') }}</span></label>
+                        <label for="f-evidence">{{ __('Evidence') }} <span class="muted">{{ __('(wajib: surat dokter, JPG/PNG/PDF maks. 5 MB)') }}</span></label>
                         <input id="f-evidence" type="file" name="evidence" accept=".jpg,.jpeg,.png,.webp,.pdf">
                         @error('evidence') <div class="field-error">{{ $message }}</div> @enderror
                     </div>
@@ -412,16 +411,11 @@
             input.placeholder = otomatis ? '30' : labelMenit.contoh;
             return wajib || otomatis;
         }
-        var kodeSakit = {{ Js::from($kodeSakit) }};
-        var editing = false;
 
-        // Kolom menit untuk DT / PC; hint surat dokter saat mengajukan perubahan ke kode sakit (upload tetap opsional).
+        // Kolom menit untuk DT / PC.
         function syncKode() {
             var kode = form.elements.kode.value;
             modal.querySelector('[data-menit-field]').hidden = !aturKolomMenit(kode, modal.querySelector('[data-menit-label]'), form.elements.menit_terlambat);
-            var sakit = editing && kodeSakit.indexOf(kode) !== -1;
-            modal.querySelector('[data-evidence-hint]').textContent = sakit
-                ? __t('(wajib: surat dokter, JPG/PNG/PDF maks. 5 MB)') : __t('(opsional, JPG/PNG/PDF maks. 5 MB)');
         }
         form.elements.kode.addEventListener('change', syncKode);
 
@@ -573,7 +567,6 @@
             modal.querySelectorAll('[data-create-only]').forEach(function (el) { el.hidden = !!id; });
             form.elements.sampai.disabled = !!id;
             // Edit = pengajuan approval: alasan wajib, evidence bisa dilampirkan.
-            editing = !!id;
             modal.querySelector('[data-edit-only]').hidden = !id;
             form.elements.alasan.disabled = !id;
             form.elements.alasan.required = !!id;
