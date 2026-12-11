@@ -20,8 +20,8 @@ class ResumeTidakHadir
     /** Jumlah batang (departemen) yang tampil sekaligus di grafik harian. */
     public const BATANG_HARIAN = 10;
 
-    /** Jumlah batang yang tampil sekaligus di grafik bulanan. */
-    public const BATANG_BULANAN = 6;
+    /** Jumlah batang yang tampil sekaligus di grafik bulanan: setahun penuh (Januari - Desember). */
+    public const BATANG_BULANAN = 12;
 
     /**
      * Grafik harian (hari ini per departemen) dan grafik bulanan untuk tahun $tahun, sampai hari ini.

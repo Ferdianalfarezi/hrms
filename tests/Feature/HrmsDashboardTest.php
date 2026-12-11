@@ -268,9 +268,9 @@ class HrmsDashboardTest extends TestCase
         $this->assertSame(['Hadir' => 0, 'Tidak hadir' => 1, 'Sakit' => 0, 'Izin' => 0, 'Cuti' => 1, 'WFH' => 0, 'Alpa' => 0],
             array_column($shifts[1]['segments'], 'count', 'label'));
 
-        // Shift 1 di atas Shift 2; persen tidak hadir per shift di baris bawah.
+        // Shift 1 di atas Shift 2, lalu persen tidak hadir per shift di kartu yang sama.
         $this->actingAs($this->hrmsAdmin())->get('/hrms')->assertOk()
-            ->assertSeeInOrder(['Resume Harian', 'Absensi 15 Okt', 'Shift 1 · Pagi · 15 Okt', 'Shift 2 · Malam · 14 Okt', 'Resume Bulanan', 'Tidak Hadir per Shift']);
+            ->assertSeeInOrder(['Resume Harian', 'Absensi 15 Okt', 'Shift 1 · Pagi · 15 Okt', 'Shift 2 · Malam · 14 Okt', 'Tidak Hadir per Shift', 'Resume Bulanan']);
     }
 
     public function test_grup_shift_mengikuti_pengaturan_laporan_detail(): void
