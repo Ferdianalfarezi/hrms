@@ -298,6 +298,22 @@ class HrmsDashboardTest extends TestCase
         $this->assertSame([$id('0004') => ['2026-10-14' => true]], KomparasiAbsensi::selBelumAdaKeterangan(Karyawan::all(), $hariIni->copy()->subDay(), $hariIni));
     }
 
+    public function test_jumlah_karyawan_tren_dari_data_karyawan_walau_grup_shift_sama(): void
+    {
+        // Laporan 15 Okt: grup A pagi dan malam (seperti hari pergantian rotasi), grup B tidak masuk shift mana pun.
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-05', 'grup_pagi' => 'A']);
+        LaporanShiftGrup::create(['tanggal' => '2026-10-15', 'grup_malam' => 'A', 'grup_pagi' => 'A']);
+        foreach (['0001' => 'A', '0002' => 'NS', '0003' => 'B', '0004' => 'B'] as $nik => $grup) {
+            Karyawan::where('nik', $nik)->update(['group' => $grup]);
+        }
+        Absensi::create(['karyawan_id' => Karyawan::where('nik', '0001')->value('id'), 'tanggal' => '2026-10-15', 'kode' => 'S']);
+
+        $hariIni = last(HrmsDashboard::build($this->hrmsAdmin())['tren']['days']);
+
+        $this->assertSame(Karyawan::count(), $hariIni['total']);
+        $this->assertSame(1, $hariIni['tidakHadir']);
+    }
+
     public function test_hari_pergantian_rotasi_grup_yang_sama_masuk_shift_2_kemarin_dan_shift_1_hari_ini(): void
     {
         // Senin 19 Okt: A pagi. Shift malam yang diambil Jumat 16 Okt: pergantian mulai Jumat malam, jadi sudah grup B.

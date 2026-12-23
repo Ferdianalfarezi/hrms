@@ -1,7 +1,7 @@
 {{--
     Kartu grafik batang resume tidak hadir per kategori (dipakai dashboard HRMS untuk hari ini per departemen dan per bulan).
-    Hanya :window batang yang tampil; panah / slider untuk melihat sisanya. Tinggi batang diskalakan oleh script
-    terhadap batang yang sedang tampil.
+    Semua batang tampil sekaligus; panah / slider hanya muncul kalau kartunya terlalu sempit. Tinggi batang diskalakan
+    oleh script terhadap batang yang sedang tampil.
 
     Resume bulanan punya dropdown tahun yang memperbarui kartu ini saja lewat route hrms.dashboard.resume (script di dashboard);
     tanpa script, form biasa memuat ulang dashboard.
@@ -14,12 +14,11 @@
     $kategori = \App\Modules\Hrms\Support\HrmsDashboard::KATEGORI_TIDAK_HADIR;
     $harian = $jenis === 'harian';
     $rows = $resume[$jenis];
-    $window = $harian ? \App\Modules\Hrms\Support\ResumeTidakHadir::BATANG_HARIAN : \App\Modules\Hrms\Support\ResumeTidakHadir::BATANG_BULANAN;
     $title = $harian ? __('Resume Harian') : __('Resume Bulanan');
     $catatan = $harian ? __('Jumlah karyawan tidak hadir hari ini per departemen.') : __('Total hari-orang tidak hadir per bulan.');
     $pilihanTahun = collect($resume['pilihanTahun'])->mapWithKeys(fn (int $tahun) => [$tahun => (string) $tahun])->all();
 @endphp
-<div class="card {{ $harian ? 'a-manhour' : 'a-telat' }} resume-card" style="--i: {{ $harian ? 2 : 5 }};" data-resume="{{ $jenis }}" data-window="{{ $window }}">
+<div class="card {{ $harian ? 'a-manhour' : 'a-telat' }} resume-card" style="--i: {{ $harian ? 2 : 5 }};" data-resume="{{ $jenis }}" data-window="{{ max(count($rows), 1) }}">
     <div class="card-head top">
         <div style="min-width: 0;">
             <h2 class="card-title">{{ $title }}</h2>

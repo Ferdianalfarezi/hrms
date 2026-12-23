@@ -330,9 +330,10 @@ class HrmsDashboard
     }
 
     /**
-     * Rekap kehadiran per hari kerja, sama seperti kartu Absensi hari ini: Shift 1 pagi tanggal itu + Shift 2 malam sebelumnya.
-     * Jumlah karyawan per hari hanya yang sudah masuk pada hari itu.
-     * Tidak hadir = kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan.
+     * Rekap kehadiran per hari kerja. Jumlah karyawan = semua karyawan di data karyawan yang sudah masuk pada hari itu
+     * (bukan jumlah anggota grup shift, supaya hari pergantian rotasi tidak menghitung satu grup dua kali).
+     * Tidak hadir dihitung seperti kartu Absensi hari ini (Shift 1 pagi tanggal itu + Shift 2 malam sebelumnya):
+     * kode tidak hadir dari admin, atau tidak absen di mesin dan belum ada keterangan. Hadir = jumlah karyawan - tidak hadir.
      *
      * @param  Collection<int, Carbon>  $days  urut dari yang paling lama
      * @return Collection<int, array{day: Carbon, total: int, hadir: int, tidakHadir: int, rincian: list<array{label: string, tone: string, count: int}>}>
@@ -344,12 +345,14 @@ class HrmsDashboard
                 ->whereNull('tanggal_masuk')
                 ->orWhereDate('tanggal_masuk', '<=', $day->toDateString()));
             $rekap = ProduktivitasHariIni::rekapHariKerja($sudahMasuk, $day);
+            $total = $sudahMasuk()->count();
+            $tidakHadir = min(array_sum($rekap['perKategori']), $total);
 
             return [
                 'day' => $day,
-                'total' => $rekap['total'],
-                'hadir' => $rekap['hadir'],
-                'tidakHadir' => $rekap['total'] - $rekap['hadir'],
+                'total' => $total,
+                'hadir' => $total - $tidakHadir,
+                'tidakHadir' => $tidakHadir,
                 'rincian' => self::rincianTidakHadir($rekap['perKategori'])->all(),
             ];
         })->values();

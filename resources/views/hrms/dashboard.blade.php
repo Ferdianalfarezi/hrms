@@ -4,20 +4,21 @@
 @section('styles')
     @parent
     /* Susunan dashboard HRMS: dua baris supaya muat satu layar. Kartu info akun dan kalender tidak dipakai.
-       Resume bulanan selebar dua kolom supaya Januari - Desember tampil sekaligus. */
+       8 kolom (= 4 kolom template, dibelah dua) supaya resume harian & bulanan sama lebar, masing-masing 1,5 kolom. */
     .dash-grid {
+        grid-template-columns: repeat(8, minmax(0, 1fr));
         grid-template-areas:
-            "profile progress progress side"
-            "manhour telat telat side";
+            "profile profile progress progress progress progress side side"
+            "manhour manhour manhour telat telat telat side side";
     }
     .a-manhour { grid-area: manhour; } .a-telat { grid-area: telat; }
     .profile-card { min-height: 0; }
     @media (max-width: 1100px) {
-        .dash-grid { grid-template-areas: "profile side" "progress progress" "manhour telat"; }
+        .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "profile side" "progress progress" "manhour telat"; }
         .profile-card { min-height: 280px; }
     }
     @media (max-width: 640px) {
-        .dash-grid { grid-template-areas: "profile" "side" "progress" "manhour" "telat"; }
+        .dash-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "profile" "side" "progress" "manhour" "telat"; }
     }
     .dash-grid > .card { min-width: 0; }
     /* Kolom kanan hanya kartu absensi (Shift 1 di atas, Shift 2 di bawah). Layar lebar: tingginya mengikuti dua baris di kirinya,
@@ -50,20 +51,20 @@
     .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
     .card-head.top { align-items: flex-start; }
 
-    /* Resume harian / bulanan: batang tidak hadir per kategori; sebagian batang tampil, sisanya lewat panah / slider. */
+    /* Resume harian / bulanan: batang tidak hadir per kategori; semua batang tampil, panah / slider hanya kalau kartunya terlalu sempit. */
     .resume-card { display: flex; flex-direction: column; }
     .resume-card .card-head { margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .rs-filter { flex: none; }
     .resume-card.rs-memuat .rs-chart { opacity: .45; transition: opacity .2s; }
     .rs-filter select { padding: 5px 8px; border-radius: 10px; border: 1px solid var(--line); background-color: var(--soft);
                         font: inherit; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; max-width: 150px; }
-    .rs-chart { display: flex; gap: 6px; height: 170px; }
+    .rs-chart { display: flex; gap: 3px; height: 170px; }
     .rs-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .rs-col[hidden] { display: none; }
     .rs-col .rs-bar { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
                       border-bottom: 1px solid var(--line-strong); }
     .rs-col .rs-bar em { font-style: normal; font-size: 10px; font-weight: 600; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .rs-col .stack { width: min(24px, 70%); height: 0; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 6px 6px 2px 2px; overflow: hidden;
+    .rs-col .stack { width: min(26px, 82%); height: 0; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 6px 6px 2px 2px; overflow: hidden;
                      transition: height .5s cubic-bezier(.22, 1, .36, 1); }
     .rs-col .stack span { min-height: 3px; }
     .rs-col small { font-size: 10px; color: var(--faint); line-height: 1.2; text-align: center; white-space: nowrap; }
@@ -486,7 +487,7 @@
             var mulai = null;
 
             function lebarJendela() {
-                return Math.max(Math.min(parseInt(card.dataset.window, 10), Math.floor(chart.clientWidth / 34) || 1, kolom.length), 1);
+                return Math.max(Math.min(parseInt(card.dataset.window, 10), Math.floor(chart.clientWidth / 26) || 1, kolom.length), 1);
             }
 
             function tampilkan() {
