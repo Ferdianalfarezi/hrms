@@ -33,6 +33,8 @@ Route::get('absensi', [AbsensiController::class, 'index'])->name('absensi.index'
 Route::post('absensi', [AbsensiController::class, 'store'])->name('absensi.store');
 // Admin Departemen: timeline bulanan (matriks) khusus karyawan departemennya.
 Route::get('absensi/timeline', [AbsensiController::class, 'timeline'])->name('absensi.timeline');
+// Klik kanan header tanggal di Laporan Absensi Harian: tandai / batalkan libur (khusus Admin HRMS).
+Route::post('absensi/libur', [AbsensiController::class, 'toggleLibur'])->name('absensi.libur');
 
 // Admin Departemen: tambah/edit/hapus lewat tabel CRUD biasa (form + redirect).
 Route::post('absensi/entries', [AbsensiController::class, 'storeEntry'])->name('absensi.entries.store');

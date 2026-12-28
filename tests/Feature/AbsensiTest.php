@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\AbsensiMesin;
 use App\Modules\Hrms\Models\Department;
+use App\Modules\Hrms\Models\HariLibur;
 use App\Modules\Hrms\Models\Karyawan;
 use App\Modules\Hrms\Models\ShiftRotasi;
 use Database\Seeders\ApplicationSeeder;
@@ -57,6 +58,34 @@ class AbsensiTest extends TestCase
         $user->assignRole('hrms', 'admin');
 
         return $user;
+    }
+
+    public function test_admin_hrms_bisa_meliburkan_tanggal_tanpa_mengubah_kehadiran(): void
+    {
+        $admin = $this->hrmsAdmin();
+
+        $this->actingAs($admin)->from('/hrms/absensi')
+            ->post(route('hrms.absensi.libur'), ['tanggal' => '2026-10-14', 'libur' => 1])
+            ->assertRedirect('/hrms/absensi');
+        $this->actingAs($admin)->post(route('hrms.absensi.libur'), ['tanggal' => '2026-10-14', 'libur' => 1]);
+        $this->assertSame(1, HariLibur::count());
+
+        // Header tanggal 14 merah, selnya tetap hijau (dianggap masuk).
+        $html = $this->actingAs($admin)->get('/hrms/absensi?tanggal=2026-10-15')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<th class="day libur"[^>]*data-date="2026-10-14"/', $html);
+        $this->assertStringContainsString('class="cell editable present" data-day="14"', $html);
+
+        $this->actingAs($admin)->post(route('hrms.absensi.libur'), ['tanggal' => '2026-10-14', 'libur' => 0]);
+        $this->assertSame(0, HariLibur::count());
+    }
+
+    public function test_hanya_admin_hrms_yang_bisa_meliburkan_tanggal(): void
+    {
+        $this->actingAs($this->deptAdmin($this->psd))
+            ->post(route('hrms.absensi.libur'), ['tanggal' => '2026-10-14', 'libur' => 1])
+            ->assertForbidden();
+
+        $this->assertSame(0, HariLibur::count());
     }
 
     private function save(User $user, Karyawan $karyawan, string $tanggal, ?string $kode, ?string $keterangan = null)

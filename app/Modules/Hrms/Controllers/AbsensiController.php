@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\AbsensiApproval;
 use App\Modules\Hrms\Models\Department;
+use App\Modules\Hrms\Models\HariLibur;
 use App\Modules\Hrms\Models\Karyawan;
 use App\Modules\Hrms\Models\ShiftRotasi;
 use App\Modules\Hrms\Support\KomparasiAbsensi;
@@ -91,11 +92,16 @@ class AbsensiController extends Controller
 
         $monthStart = $tanggal->copy()->startOfMonth();
         $monthEnd = $tanggal->copy()->endOfMonth();
-        $days = collect(range(1, $monthStart->daysInMonth))->map(function (int $day) use ($monthStart, $tanggal) {
+        // Tanggal yang ditandai libur: hanya header tanggal yang merah, sel tetap seperti hari masuk.
+        $libur = HariLibur::where('tanggal', '>=', $monthStart->toDateString())
+            ->where('tanggal', '<', $monthEnd->copy()->addDay()->toDateString())
+            ->pluck('tanggal')->mapWithKeys(fn (Carbon $date) => [$date->toDateString() => true])->all();
+        $days = collect(range(1, $monthStart->daysInMonth))->map(function (int $day) use ($monthStart, $tanggal, $libur) {
             $date = $monthStart->copy()->day($day);
 
             return ['day' => $day, 'date' => $date->toDateString(), 'weekday' => $date->translatedFormat('D'),
                 'weekend' => $date->isWeekend(), 'selected' => $date->isSameDay($tanggal), 'today' => $date->isToday(),
+                'libur' => isset($libur[$date->toDateString()]),
                 // Hari kerja (Senin - Jumat) yang sudah lewat: sel kosong berarti karyawan masuk (ditandai hijau).
                 'worked' => ! $date->isWeekend() && $date->lte(Carbon::today())];
         });
@@ -315,6 +321,33 @@ class AbsensiController extends Controller
 
         return redirect()->route('hrms.absensi.index', ['tanggal' => $tanggal])
             ->with('status', __('Penghapusan absensi :nik - :nama diajukan, menunggu approval HRD.', ['nik' => $karyawan->nik, 'nama' => $karyawan->nama]));
+    }
+
+    /**
+     * Tandai / batalkan tanggal libur dari klik kanan header tanggal (khusus Admin HRMS). Hanya penanda: header
+     * tanggalnya merah, karyawan tetap dianggap masuk.
+     */
+    public function toggleLibur(Request $request): RedirectResponse
+    {
+        Gate::authorize('manage-module', 'hrms');
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date_format:Y-m-d'],
+            'libur' => ['required', 'boolean'],
+        ]);
+        $tanggal = Carbon::createFromFormat('!Y-m-d', $data['tanggal']);
+
+        if ($request->boolean('libur')) {
+            if (! HariLibur::whereDate('tanggal', $data['tanggal'])->exists()) {
+                HariLibur::create(['tanggal' => $data['tanggal'], 'created_by' => $request->user()->id]);
+            }
+        } else {
+            HariLibur::whereDate('tanggal', $data['tanggal'])->delete();
+        }
+
+        return back()->with('status', $request->boolean('libur')
+            ? __(':tanggal ditandai libur.', ['tanggal' => $tanggal->translatedFormat('d M Y')])
+            : __(':tanggal tidak lagi ditandai libur.', ['tanggal' => $tanggal->translatedFormat('d M Y')]));
     }
 
     /**

@@ -65,6 +65,17 @@
     table.abs .sun { background: #fecaca; }
     table.abs thead th.sun { background: #fca5a5; color: #991b1b; }
     table.abs thead th.sun b { color: #991b1b; }
+    /* Tanggal yang ditandai libur (klik kanan header, Admin HRMS): hanya header merah, sel tetap seperti hari masuk. */
+    table.abs thead th.libur { background: #fca5a5; color: #991b1b; }
+    table.abs thead th.libur b { color: #991b1b; }
+    table.abs thead th[data-libur-menu] { cursor: context-menu; }
+    .day-menu { position: fixed; z-index: 70; min-width: 170px; padding: 6px; background: #fff; border: 1px solid var(--line);
+                border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgba(30, 64, 175, .18); }
+    .day-menu[hidden] { display: none; }
+    .day-menu small { display: block; padding: 4px 10px 6px; font-size: 11px; color: var(--muted); }
+    .day-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; text-align: left;
+                       font: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+    .day-menu button:hover { background: var(--soft-2); }
     table.abs .sel { background: #eef4ff; }
     table.abs thead th.sel { background: var(--navy); color: #fff; }
     table.abs thead th.sel b { color: #fff; }
@@ -240,7 +251,9 @@
             </tr>
             <tr>
                 @foreach ($days as $day)
-                    <th @class(['day', 'sun' => $day['weekend'], 'sel' => $day['selected']]) @if ($day['selected']) id="selected-day" @endif>
+                    <th @class(['day', 'sun' => $day['weekend'], 'libur' => $day['libur'], 'sel' => $day['selected']]) @if ($day['selected']) id="selected-day" @endif
+                        @if ($isAdmin) data-libur-menu data-date="{{ $day['date'] }}" data-libur="{{ $day['libur'] ? 1 : 0 }}" data-label="{{ \Illuminate\Support\Carbon::parse($day['date'])->translatedFormat('l, d M Y') }}" @endif
+                        @if ($day['libur']) title="{{ __('Libur (karyawan tetap dianggap masuk)') }}" @endif>
                         <small>{{ $day['weekday'] }}</small><b>{{ $day['day'] }}</b>
                     </th>
                 @endforeach
@@ -397,6 +410,19 @@
             </div>
         </form>
     </dialog>
+@endif
+
+@if ($isAdmin)
+    {{-- Menu klik kanan header tanggal: tandai / batalkan libur. --}}
+    <div class="day-menu" id="day-menu" role="menu" hidden>
+        <small data-day-menu-label></small>
+        <form method="POST" action="{{ route('hrms.absensi.libur') }}">
+            @csrf
+            <input type="hidden" name="tanggal">
+            <input type="hidden" name="libur">
+            <button type="submit" role="menuitem" data-day-menu-action></button>
+        </form>
+    </div>
 @endif
 @endsection
 
@@ -642,6 +668,33 @@
                 submit.textContent = __t('Simpan');
             });
         });
+    })();
+
+    // Klik kanan header tanggal (Admin HRMS): Liburkan / Batalkan libur.
+    (function () {
+        var menu = document.getElementById('day-menu');
+        var table = document.getElementById('abs-table');
+        if (! menu || ! table) { return; }
+        var form = menu.querySelector('form');
+
+        function tutup() { menu.hidden = true; }
+
+        table.addEventListener('contextmenu', function (event) {
+            var th = event.target.closest('th[data-libur-menu]');
+            if (! th) { return; }
+            event.preventDefault();
+            var libur = th.dataset.libur === '1';
+            form.elements.tanggal.value = th.dataset.date;
+            form.elements.libur.value = libur ? '0' : '1';
+            menu.querySelector('[data-day-menu-label]').textContent = th.dataset.label;
+            menu.querySelector('[data-day-menu-action]').textContent = libur ? __t('Batalkan libur') : __t('Liburkan');
+            menu.hidden = false;
+            menu.style.left = Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8) + 'px';
+            menu.style.top = Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8) + 'px';
+        });
+        document.addEventListener('click', function (event) { if (! menu.contains(event.target)) { tutup(); } });
+        document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { tutup(); } });
+        window.addEventListener('scroll', tutup, true);
     })();
 </script>
 @endpush

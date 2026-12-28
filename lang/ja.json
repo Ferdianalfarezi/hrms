@@ -1384,5 +1384,10 @@
     "Pilihan Shift 2 Jumat / Minggu malam hanya untuk laporan hari Senin.": "シフト2の金曜／日曜夜勤の選択は月曜のレポートのみです。",
     "Shift 2 laporan :tanggal memakai :malam.": ":tanggal のレポートのシフト2は :malam を使用します。",
     "Minggu malam :tanggal": "日曜夜勤 :tanggal",
-    "Jumat malam :tanggal": "金曜夜勤 :tanggal"
+    "Jumat malam :tanggal": "金曜夜勤 :tanggal",
+    "Liburkan": "休日にする",
+    "Batalkan libur": "休日を取り消す",
+    "Libur (karyawan tetap dianggap masuk)": "休日（従業員は出勤扱いのまま）",
+    ":tanggal ditandai libur.": ":tanggal を休日にしました。",
+    ":tanggal tidak lagi ditandai libur.": ":tanggal の休日を取り消しました。"
 }
