@@ -12,6 +12,7 @@
     .day-nav a:hover { background: #fff; }
     .cuti-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--glass-strong); font-size: 13px; font-weight: 600; color: var(--text); }
     .cuti-toggle:hover { background: #fff; }
+    button.cuti-toggle { font-family: inherit; cursor: pointer; }
     .cuti-toggle .switch { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--line-strong); transition: background .15s; }
     .cuti-toggle .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .15s; }
     .cuti-toggle.on .switch { background: var(--navy); }
@@ -86,6 +87,13 @@
         <a href="{{ route('hrms.absensi.detail', ['tanggal' => $tanggal->toDateString(), ...($hitungCuti ? ['cuti' => 0] : [])]) }}" @class(['cuti-toggle', 'on' => $hitungCuti]) role="switch" aria-checked="{{ $hitungCuti ? 'true' : 'false' }}" title="{{ $hitungCuti ? __('Klik supaya cuti tidak dihitung ke persentase') : __('Klik supaya cuti ikut dihitung ke persentase') }}">
             <span class="switch"></span> {{ __('Hitung cuti') }}
         </a>
+        {{-- Laporan Senin: Shift 2 dari Jumat malam (bawaan) atau Minggu malam; disimpan, jadi ikut dipakai dashboard & input absensi. --}}
+        @if ($tanggal->isMonday())
+            <button type="submit" form="malam-minggu-form" @class(['cuti-toggle', 'on' => $malamMinggu]) role="switch" aria-checked="{{ $malamMinggu ? 'true' : 'false' }}"
+                    title="{{ $malamMinggu ? __('Klik supaya Shift 2 memakai Jumat malam :tanggal', ['tanggal' => $tanggal->copy()->subDays(3)->translatedFormat('d M')]) : __('Klik supaya Shift 2 memakai Minggu malam :tanggal', ['tanggal' => $tanggal->copy()->subDay()->translatedFormat('d M')]) }}">
+                <span class="switch"></span> {{ __('Shift 2 Minggu malam') }}
+            </button>
+        @endif
         @unless ($hitungCuti)
             <input type="hidden" name="cuti" value="0">
         @endunless
@@ -94,6 +102,14 @@
         <a href="{{ route('hrms.absensi.detail.pdf', ['tanggal' => $tanggal->toDateString(), ...$keepCuti]) }}" class="btn btn-ghost btn-sm" target="_blank" rel="noopener" data-turbo="false">{{ __('Unduh PDF') }}</a>
         <button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">{{ __('Cetak') }}</button>
     </form>
+    @if ($tanggal->isMonday())
+        <form method="POST" action="{{ route('hrms.absensi.detail.malam-minggu') }}" id="malam-minggu-form" hidden>
+            @csrf
+            <input type="hidden" name="tanggal" value="{{ $tanggal->toDateString() }}">
+            <input type="hidden" name="malam_minggu" value="{{ $malamMinggu ? 0 : 1 }}">
+            @unless ($hitungCuti) <input type="hidden" name="cuti" value="0"> @endunless
+        </form>
+    @endif
 </div>
 
 <div @class(['card', 'rotasi', 'warn' => ! $grupPagi])>

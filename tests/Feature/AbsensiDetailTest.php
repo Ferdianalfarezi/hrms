@@ -117,6 +117,70 @@ class AbsensiDetailTest extends TestCase
         $this->assertSame([$malamJumat->id], $shiftMalam['rows']->pluck('karyawan.id')->all());
     }
 
+    public function test_laporan_senin_bisa_memakai_shift_malam_minggu(): void
+    {
+        // Pergantian mulai Jumat malam: malam Jumat 16 Okt dan Minggu 18 Okt sama-sama grup B.
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-12', 'grup_pagi' => 'B']);
+        $sakitMinggu = $this->karyawan('0001', 'Andi Sakit Minggu', 'B');
+        $izinJumat = $this->karyawan('0002', 'Budi Izin Jumat', 'B');
+        $this->absen($sakitMinggu, '2026-10-18', 'S', 'Sakit Minggu');
+        $this->absen($izinJumat, '2026-10-16', 'I', 'Izin Jumat');
+        Carbon::setTestNow('2026-10-19 09:00:00');
+
+        $this->actingAs($this->hrmsAdmin())
+            ->post(route('hrms.absensi.detail.malam-minggu'), ['tanggal' => '2026-10-19', 'malam_minggu' => 1])
+            ->assertRedirect(route('hrms.absensi.detail', ['tanggal' => '2026-10-19']));
+
+        $report = LaporanAbsensiShift::build(Carbon::parse('2026-10-19'));
+        $shiftMalam = $report['sections'][0];
+        $this->assertTrue($report['malamMinggu']);
+        $this->assertSame('2026-10-18', $shiftMalam['tanggal']->toDateString());
+        $this->assertSame(['B'], $shiftMalam['grups']);
+        $this->assertSame([$sakitMinggu->id], $shiftMalam['rows']->pluck('karyawan.id')->all());
+        // Grafik malam: titik Minggu 18 ada, Jumat 16 tidak lagi dipakai.
+        $hariGrafik = array_column($shiftMalam['grafik']['points'], 'day');
+        $this->assertContains(18, $hariGrafik);
+        $this->assertNotContains(16, $hariGrafik);
+
+        $this->actingAs($this->hrmsAdmin())->get(route('hrms.absensi.detail', ['tanggal' => '2026-10-19']))
+            ->assertOk()->assertSee('Shift 2 Minggu malam')->assertSee('Minggu : 18 Oktober 2026 (Shift 2)');
+
+        // Dimatikan lagi: kembali ke Jumat malam dan pengaturannya terhapus.
+        $this->actingAs($this->hrmsAdmin())
+            ->post(route('hrms.absensi.detail.malam-minggu'), ['tanggal' => '2026-10-19', 'malam_minggu' => 0]);
+        $this->assertSame('2026-10-16', LaporanAbsensiShift::build(Carbon::parse('2026-10-19'))['sections'][0]['tanggal']->toDateString());
+        $this->assertSame(0, LaporanShiftGrup::count());
+    }
+
+    public function test_pilihan_malam_minggu_hanya_untuk_senin_dan_admin_hrms(): void
+    {
+        $deptAdmin = User::factory()->create();
+        $deptAdmin->assignRole('hrms', 'dept_admin', $this->psd->id);
+
+        $this->actingAs($deptAdmin)
+            ->post(route('hrms.absensi.detail.malam-minggu'), ['tanggal' => '2026-10-19', 'malam_minggu' => 1])
+            ->assertForbidden();
+        $this->actingAs($this->hrmsAdmin())
+            ->post(route('hrms.absensi.detail.malam-minggu'), ['tanggal' => '2026-10-15', 'malam_minggu' => 1])
+            ->assertSessionHasErrors('tanggal');
+        $this->actingAs($this->hrmsAdmin())->get(route('hrms.absensi.detail', ['tanggal' => '2026-10-15']))
+            ->assertOk()->assertDontSee('Shift 2 Minggu malam');
+
+        $this->assertSame(0, LaporanShiftGrup::count());
+    }
+
+    public function test_reset_grup_laporan_tetap_memakai_malam_minggu(): void
+    {
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-12', 'grup_pagi' => 'B']);
+        LaporanShiftGrup::create(['tanggal' => '2026-10-19', 'grup_malam' => 'A', 'grup_pagi' => 'A', 'malam_minggu' => true]);
+
+        $this->actingAs($this->hrmsAdmin())->delete(route('hrms.absensi.detail.grup.destroy'), ['tanggal' => '2026-10-19']);
+
+        $report = LaporanAbsensiShift::build(Carbon::parse('2026-10-19'));
+        $this->assertSame(['malam' => 'B', 'pagi' => 'A', 'diatur' => false], $report['grupLaporan']);
+        $this->assertSame('2026-10-18', $report['sections'][0]['tanggal']->toDateString());
+    }
+
     public function test_tidak_absen_di_mesin_tanpa_keterangan_dihitung_alpa(): void
     {
         // 14 Okt grup B pagi: grup A shift malam 14 Okt (hari kerja 15 Okt).

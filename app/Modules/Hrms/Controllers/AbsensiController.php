@@ -7,6 +7,7 @@ use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\AbsensiApproval;
 use App\Modules\Hrms\Models\Department;
 use App\Modules\Hrms\Models\Karyawan;
+use App\Modules\Hrms\Models\ShiftRotasi;
 use App\Modules\Hrms\Support\KomparasiAbsensi;
 use App\Modules\Hrms\Support\ProduktivitasHariIni;
 use Closure;
@@ -169,7 +170,8 @@ class AbsensiController extends Controller
     }
 
     /**
-     * Tambah dari tabel CRUD. Bisa satu tanggal atau rentang (mis. cuti beberapa hari); Sabtu & Minggu dilewati.
+     * Tambah dari tabel CRUD. Bisa satu tanggal atau rentang (mis. cuti beberapa hari); Sabtu & Minggu dilewati,
+     * kecuali Minggu malam yang dipakai laporan Senin untuk karyawan grup shift malam (lihat ShiftRotasi::bisaDiisi()).
      * Admin HRMS menimpa data yang sudah ada; Admin Departemen melewati tanggal yang sudah ada datanya,
      * karena mengubah data lama harus lewat Edit (perlu approval HRD).
      */
@@ -187,7 +189,7 @@ class AbsensiController extends Controller
         $skipped = 0;
 
         for ($day = $mulai->copy(); $day->lte($sampai); $day->addDay()) {
-            if ($day->isWeekend()) {
+            if (! ShiftRotasi::bisaDiisi($day, $karyawan->group)) {
                 continue;
             }
 
@@ -230,7 +232,7 @@ class AbsensiController extends Controller
             return back()->withErrors(['approval' => $this->pesanMenungguApproval($isAdmin)]);
         }
 
-        $data = $this->validateEntry($request, false, ! $isAdmin);
+        $data = $this->validateEntry($request, false, ! $isAdmin, $absensi->karyawan->group);
 
         $bentrok = Absensi::where('karyawan_id', $absensi->karyawan_id)->whereDate('tanggal', $data['tanggal'])->whereKeyNot($absensi->id)->exists();
         if ($bentrok) {
@@ -351,9 +353,10 @@ class AbsensiController extends Controller
     }
 
     /**
+     * @param  ?string  $grup  grup karyawan yang diedit; saat menambah diambil dari karyawan_id
      * @return array<string, mixed>
      */
-    private function validateEntry(Request $request, bool $creating, bool $approval = false): array
+    private function validateEntry(Request $request, bool $creating, bool $approval = false, ?string $grup = null): array
     {
         $mulai = $this->parseDate((string) $request->input('tanggal'));
 
@@ -363,9 +366,11 @@ class AbsensiController extends Controller
                 'sampai' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:tanggal',
                     ...($mulai ? ['before_or_equal:'.$mulai->copy()->addDays(30)->toDateString()] : [])],
             ] : []),
-            // Admin Departemen hanya mengisi hari kerja (Senin - Jumat).
-            'tanggal' => ['required', 'date_format:Y-m-d', function (string $attribute, mixed $value, Closure $fail) {
-                if ($this->parseDate((string) $value)?->isWeekend()) {
+            // Hanya hari kerja (Senin - Jumat), kecuali grup shift malam di Minggu malam yang dipakai laporan Senin.
+            'tanggal' => ['required', 'date_format:Y-m-d', function (string $attribute, mixed $value, Closure $fail) use ($request, $grup) {
+                $tanggal = $this->parseDate((string) $value);
+                $grup ??= Karyawan::find($request->integer('karyawan_id'))?->group;
+                if ($tanggal && ! ShiftRotasi::bisaDiisi($tanggal, $grup)) {
                     $fail(__('Absensi hanya bisa diinput untuk hari Senin - Jumat.'));
                 }
             }],
@@ -472,8 +477,9 @@ class AbsensiController extends Controller
         Gate::authorize('update', $karyawan);
         $isAdmin = $request->user()->isModuleAdmin('hrms');
 
-        // Sama seperti tabel CRUD: Admin Departemen hanya mengisi hari kerja (Senin - Jumat).
-        if (! $isAdmin && $this->parseDate($data['tanggal'])?->isWeekend()) {
+        // Sama seperti tabel CRUD: Admin Departemen hanya mengisi hari kerja (Senin - Jumat), kecuali Minggu malam yang masuk.
+        $tanggal = $this->parseDate($data['tanggal']);
+        if (! $isAdmin && $tanggal && ! ShiftRotasi::bisaDiisi($tanggal, $karyawan->group)) {
             return response()->json(['message' => __('Absensi hanya bisa diinput untuk hari Senin - Jumat.')], 422);
         }
 

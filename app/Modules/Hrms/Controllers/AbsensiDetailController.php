@@ -7,6 +7,7 @@ use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\LaporanShiftGrup;
 use App\Modules\Hrms\Models\ShiftRotasi;
 use App\Modules\Hrms\Support\LaporanAbsensiShift;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -210,6 +211,7 @@ class AbsensiDetailController extends Controller
 
     /**
      * Hapus pengaturan grup laporan satu tanggal, sehingga laporan kembali mengikuti jadwal rotasi.
+     * Pilihan Shift 2 dari Minggu malam tetap disimpan.
      */
     public function destroyGrupLaporan(Request $request): RedirectResponse
     {
@@ -217,11 +219,52 @@ class AbsensiDetailController extends Controller
 
         $data = $request->validate(['tanggal' => ['required', 'date_format:Y-m-d']]);
 
-        LaporanShiftGrup::whereDate('tanggal', $data['tanggal'])->delete();
+        $pengaturan = LaporanShiftGrup::whereDate('tanggal', $data['tanggal'])->first();
+        if ($pengaturan?->malam_minggu) {
+            $pengaturan->update(['grup_malam' => null, 'grup_pagi' => null, 'updated_by' => $request->user()->id]);
+        } else {
+            $pengaturan?->delete();
+        }
 
         return redirect()
             ->route('hrms.absensi.detail', ['tanggal' => $data['tanggal']])
             ->with('status', __('Grup shift laporan kembali mengikuti rotasi.'));
+    }
+
+    /**
+     * Laporan hari Senin: Shift 2 diambil dari Jumat malam (bawaan) atau Minggu malam. Berlaku juga untuk dashboard,
+     * komparasi mesin, dan input absensi (grup shift malam bisa diisi di hari Minggu itu).
+     */
+    public function updateMalamMinggu(Request $request): RedirectResponse
+    {
+        Gate::authorize('manage-module', 'hrms');
+
+        $data = $request->validate([
+            'tanggal' => ['required', 'date_format:Y-m-d', function (string $attribute, mixed $value, Closure $fail) {
+                if (! $this->parseDate((string) $value)?->isMonday()) {
+                    $fail(__('Pilihan Shift 2 Jumat / Minggu malam hanya untuk laporan hari Senin.'));
+                }
+            }],
+            'malam_minggu' => ['required', 'boolean'],
+        ]);
+        $malamMinggu = (bool) $data['malam_minggu'];
+
+        $pengaturan = LaporanShiftGrup::whereDate('tanggal', $data['tanggal'])->first() ?? new LaporanShiftGrup(['tanggal' => $data['tanggal']]);
+        if (! $malamMinggu && ! $pengaturan->aturGrup()) {
+            $pengaturan->delete();
+        } else {
+            $pengaturan->fill(['malam_minggu' => $malamMinggu, 'updated_by' => $request->user()->id])->save();
+        }
+
+        $tanggal = Carbon::createFromFormat('!Y-m-d', $data['tanggal']);
+
+        return redirect()
+            ->route('hrms.absensi.detail', ['tanggal' => $data['tanggal'], ...($request->boolean('cuti', true) ? [] : ['cuti' => 0])])
+            ->with('status', __('Shift 2 laporan :tanggal memakai :malam.', [
+                'tanggal' => $tanggal->translatedFormat('d M Y'),
+                'malam' => $malamMinggu ? __('Minggu malam :tanggal', ['tanggal' => $tanggal->copy()->subDay()->translatedFormat('d M')])
+                    : __('Jumat malam :tanggal', ['tanggal' => $tanggal->copy()->subDays(3)->translatedFormat('d M')]),
+            ]));
     }
 
     private function parseDate(string $value): ?Carbon

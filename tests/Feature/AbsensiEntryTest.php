@@ -6,6 +6,8 @@ use App\Models\User;
 use App\Modules\Hrms\Models\Absensi;
 use App\Modules\Hrms\Models\Department;
 use App\Modules\Hrms\Models\Karyawan;
+use App\Modules\Hrms\Models\LaporanShiftGrup;
+use App\Modules\Hrms\Models\ShiftRotasi;
 use Database\Seeders\ApplicationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -93,6 +95,25 @@ class AbsensiEntryTest extends TestCase
 
         $this->assertSame(1, Absensi::count());
         $this->assertSame('2026-10-16', $absensi->fresh()->tanggal->toDateString());
+    }
+
+    public function test_minggu_malam_yang_masuk_bisa_diisi_untuk_grup_shift_malam_saja(): void
+    {
+        // Senin 19 Okt memakai Minggu malam 18 Okt; grup malamnya B (pergantian mulai Jumat malam).
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-12', 'grup_pagi' => 'B']);
+        LaporanShiftGrup::create(['tanggal' => '2026-10-19', 'malam_minggu' => true]);
+        $this->andi->update(['group' => 'B']);
+        $citra = Karyawan::create(['nik' => '0003', 'nama' => 'Citra PSD', 'department_id' => $this->psd->id, 'jenis_kelamin' => 'Perempuan', 'status' => 'Tetap', 'group' => 'A']);
+
+        $this->actingAs($this->deptAdmin)->post(route('hrms.absensi.entries.store'), ['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-18', 'kode' => 'S'])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->deptAdmin)->post(route('hrms.absensi.entries.store'), ['karyawan_id' => $citra->id, 'tanggal' => '2026-10-18', 'kode' => 'S'])
+            ->assertSessionHasErrors('tanggal');
+        $this->actingAs($this->deptAdmin)->post(route('hrms.absensi.entries.store'), ['karyawan_id' => $this->andi->id, 'tanggal' => '2026-10-17', 'kode' => 'S'])
+            ->assertSessionHasErrors('tanggal');
+
+        $this->assertSame([[$this->andi->id, '2026-10-18']],
+            Absensi::get()->map(fn (Absensi $absensi) => [$absensi->karyawan_id, $absensi->tanggal->toDateString()])->all());
     }
 
     public function test_alasan_lain_lain_requires_keterangan(): void

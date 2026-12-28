@@ -1377,5 +1377,12 @@
     "Total hari-orang tidak hadir per bulan.": "月ごとの欠勤人日の合計。",
     ":judul: jumlah tidak hadir per kategori.": ":judul：区分別の欠勤数。",
     "Pilih tahun": "年を選択",
-    "Tampilkan": "表示"
+    "Tampilkan": "表示",
+    "Shift 2 Minggu malam": "シフト2：日曜夜勤",
+    "Klik supaya Shift 2 memakai Jumat malam :tanggal": "クリックでシフト2を金曜夜勤（:tanggal）にする",
+    "Klik supaya Shift 2 memakai Minggu malam :tanggal": "クリックでシフト2を日曜夜勤（:tanggal）にする",
+    "Pilihan Shift 2 Jumat / Minggu malam hanya untuk laporan hari Senin.": "シフト2の金曜／日曜夜勤の選択は月曜のレポートのみです。",
+    "Shift 2 laporan :tanggal memakai :malam.": ":tanggal のレポートのシフト2は :malam を使用します。",
+    "Minggu malam :tanggal": "日曜夜勤 :tanggal",
+    "Jumat malam :tanggal": "金曜夜勤 :tanggal"
 }

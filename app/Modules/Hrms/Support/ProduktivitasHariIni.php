@@ -116,7 +116,7 @@ class ProduktivitasHariIni
             'tanggal' => $tanggal->toDateString(),
             'pagi' => ShiftRotasi::grupPagiHariKerja($tanggal, $rotasis, $pengaturan),
             'malam' => ShiftRotasi::grupMalamHariKerja($tanggal, $rotasis, $pengaturan),
-            'tanggalMalam' => ShiftRotasi::tanggalShiftMalam($tanggal)->toDateString(),
+            'tanggalMalam' => ShiftRotasi::tanggalShiftMalam($tanggal, $pengaturan)->toDateString(),
         ];
     }
 

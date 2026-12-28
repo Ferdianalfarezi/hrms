@@ -36,7 +36,7 @@ class KomparasiAbsensi
             ->orderByRaw('LENGTH(nik)')->orderBy('nik')
             ->get();
 
-        $sudahDiisi = self::sudahDiisi($karyawans->pluck('id')->all(), ShiftRotasi::tanggalShiftMalam($tanggal), $tanggal);
+        $sudahDiisi = self::sudahDiisi($karyawans->pluck('id')->all(), ShiftRotasi::tanggalShiftMalam($tanggal, $pengaturan), $tanggal);
 
         return $karyawans
             ->map(fn (Karyawan $karyawan) => [
@@ -200,10 +200,11 @@ class KomparasiAbsensi
 
         $sel = [];
         for ($day = $mulai->copy(); $day->lte($sampai); $day->addDay()) {
-            // Grup yang shift malam pada tanggal ini melapor untuk hari kerja berikutnya (Jumat ke Senin). Minggu malam tidak dipakai.
+            // Grup yang shift malam pada tanggal ini melapor untuk hari kerja berikutnya (Jumat / Minggu ke Senin), hanya kalau
+            // malam itu dipakai laporan (Senin memakai Jumat malam atau Minggu malam, sesuai pilihan di Laporan Detail).
             // Grupnya mengikuti pengaturan Laporan Detail untuk hari kerja itu kalau ada.
             $hariKerjaMalamTanggal = ShiftRotasi::hariKerjaShiftMalam($day);
-            $grupMalam = $day->isSunday() ? null : ShiftRotasi::grupMalamHariKerja($hariKerjaMalamTanggal, $rotasis, $pengaturan);
+            $grupMalam = ShiftRotasi::malamDilaporkan($day, $pengaturan) ? ShiftRotasi::grupMalamHariKerja($hariKerjaMalamTanggal, $rotasis, $pengaturan) : null;
             $key = $day->toDateString();
             $hariKerjaMalam = $hariKerjaMalamTanggal->toDateString();
 
@@ -229,7 +230,7 @@ class KomparasiAbsensi
     {
         $grupMalam = ShiftRotasi::grupMalamHariKerja($hariKerja, $rotasis, $pengaturan);
 
-        return $grupMalam !== null && $group === $grupMalam ? ShiftRotasi::tanggalShiftMalam($hariKerja) : $hariKerja->copy();
+        return $grupMalam !== null && $group === $grupMalam ? ShiftRotasi::tanggalShiftMalam($hariKerja, $pengaturan) : $hariKerja->copy();
     }
 
     /**

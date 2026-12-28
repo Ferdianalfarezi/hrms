@@ -49,7 +49,7 @@ class ShiftRotasi extends Model
 
     /**
      * Grup yang masuk shift malam pada tanggal tersebut. Pergantian shift dimulai Jumat malam,
-     * jadi malam Jumat sudah diisi grup yang shift malam pada minggu berikutnya.
+     * jadi malam Jumat (dan Minggu malam kalau masuk) sudah diisi grup yang shift malam pada minggu berikutnya.
      *
      * @param  Collection<int, self>|null  $rotasis  daftar acuan yang sudah dimuat (urut tanggal_mulai), supaya tidak query per hari
      */
@@ -62,7 +62,9 @@ class ShiftRotasi extends Model
             return null;
         }
 
-        return static::lawan($tanggal->isFriday() ? static::grupPagi($tanggal->copy()->addDays(3), $rotasis) : $grupPagi);
+        $akhirPekan = $tanggal->isFriday() || $tanggal->isWeekend();
+
+        return static::lawan($akhirPekan ? static::grupPagi($tanggal->copy()->next(Carbon::MONDAY), $rotasis) : $grupPagi);
     }
 
     /**
@@ -99,23 +101,64 @@ class ShiftRotasi extends Model
     {
         $pengaturan ??= static::pengaturanLaporan();
 
-        return $pengaturan->get($hariKerja->toDateString())?->grup_malam ?? static::grupMalam(static::tanggalShiftMalam($hariKerja), $rotasis);
+        return $pengaturan->get($hariKerja->toDateString())?->grup_malam
+            ?? static::grupMalam(static::tanggalShiftMalam($hariKerja, $pengaturan), $rotasis);
     }
 
     /**
-     * Tanggal shift malam yang masuk ke hari kerja ini: sehari sebelumnya, kecuali Senin mengambil Jumat.
+     * Tanggal shift malam yang masuk ke hari kerja ini: sehari sebelumnya. Senin mengambil Jumat malam,
+     * kecuali di Laporan Detail Senin itu dipilih Minggu malam (LaporanShiftGrup::malam_minggu).
+     *
+     * @param  Collection<string, LaporanShiftGrup>|null  $pengaturan  dari pengaturanLaporan(); dimuat sendiri kalau null (hanya untuk Senin)
      */
-    public static function tanggalShiftMalam(Carbon $hariKerja): Carbon
+    public static function tanggalShiftMalam(Carbon $hariKerja, ?Collection $pengaturan = null): Carbon
     {
-        return $hariKerja->copy()->subDays($hariKerja->isMonday() ? 3 : 1);
+        if (! $hariKerja->isMonday()) {
+            return $hariKerja->copy()->subDay();
+        }
+
+        $pengaturan ??= static::pengaturanLaporan();
+
+        return $hariKerja->copy()->subDays($pengaturan->get($hariKerja->toDateString())?->malam_minggu ? 1 : 3);
     }
 
     /**
-     * Hari kerja yang memuat shift malam tanggal ini: besoknya, kecuali Jumat masuk ke Senin.
+     * Hari kerja yang memuat shift malam tanggal ini: besoknya, kecuali Jumat - Minggu masuk ke Senin berikutnya.
+     * Shift malam ini belum tentu dipakai laporan, lihat malamDilaporkan().
      */
     public static function hariKerjaShiftMalam(Carbon $tanggalMalam): Carbon
     {
-        return $tanggalMalam->copy()->addDays($tanggalMalam->isFriday() ? 3 : 1);
+        return $tanggalMalam->isFriday() || $tanggalMalam->isWeekend()
+            ? $tanggalMalam->copy()->next(Carbon::MONDAY)
+            : $tanggalMalam->copy()->addDay();
+    }
+
+    /**
+     * Shift malam tanggal ini dilaporkan di hari kerja berikutnya: Senin - Kamis selalu; Jumat kalau Senin berikutnya
+     * tetap memakai Jumat malam; Minggu kalau Senin berikutnya dipilih Minggu malam; Sabtu tidak pernah.
+     *
+     * @param  Collection<string, LaporanShiftGrup>|null  $pengaturan  dari pengaturanLaporan()
+     */
+    public static function malamDilaporkan(Carbon $tanggalMalam, ?Collection $pengaturan = null): bool
+    {
+        return static::tanggalShiftMalam(static::hariKerjaShiftMalam($tanggalMalam), $pengaturan)->isSameDay($tanggalMalam);
+    }
+
+    /**
+     * Absensi karyawan grup ini boleh diisi di tanggal ini: Senin - Jumat selalu; Sabtu / Minggu hanya grup shift malam
+     * di Minggu malam yang dipakai laporan Senin (dipilih di Laporan Detail).
+     */
+    public static function bisaDiisi(Carbon $tanggal, ?string $grup): bool
+    {
+        if (! $tanggal->isWeekend()) {
+            return true;
+        }
+
+        $pengaturan = static::pengaturanLaporan();
+
+        return $grup !== null
+            && static::malamDilaporkan($tanggal, $pengaturan)
+            && $grup === static::grupMalamHariKerja(static::hariKerjaShiftMalam($tanggal), null, $pengaturan);
     }
 
     public static function lawan(string $grup): string

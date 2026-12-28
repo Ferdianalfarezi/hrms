@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Laporan detail absensi harian per shift. Laporan tanggal X berisi:
- *  - Shift 2 (malam, 20.05 - 05.00) tanggal X-1 (Senin: hari Jumat): grup A/B yang sedang shift malam.
+ *  - Shift 2 (malam, 20.05 - 05.00) tanggal X-1 (Senin: hari Jumat, atau Minggu kalau dipilih): grup A/B yang sedang shift malam.
  *  - Shift 1 (pagi, 07.00 - 16.00) tanggal X: grup A/B yang sedang shift pagi + grup NS.
  *
  * Grup tiap shift mengikuti rotasi, kecuali tanggal laporan itu punya pengaturan sendiri (LaporanShiftGrup). NS selalu ikut pagi.
@@ -66,7 +66,7 @@ class LaporanAbsensiShift
     {
         $laporan = new self;
         $pagi = $tanggal->copy()->startOfDay();
-        $malam = ShiftRotasi::tanggalShiftMalam($pagi);
+        $malam = ShiftRotasi::tanggalShiftMalam($pagi, $laporan->grupLaporan);
 
         return collect([
             'pagi' => [__('Shift 1 · Pagi'), $pagi],
@@ -110,7 +110,8 @@ class LaporanAbsensiShift
 
     private function report(Carbon $tanggal): array
     {
-        $malam = ShiftRotasi::tanggalShiftMalam($tanggal);
+        $malam = ShiftRotasi::tanggalShiftMalam($tanggal, $this->grupLaporan);
+        $pengaturan = $this->grupLaporan->get($tanggal->toDateString());
 
         return [
             'grupPagi' => ShiftRotasi::grupPagi($tanggal, $this->rotasis),
@@ -118,8 +119,9 @@ class LaporanAbsensiShift
             'grupLaporan' => [
                 'malam' => $this->grups('malam', $malam, $tanggal)[0] ?? null,
                 'pagi' => array_values(array_diff($this->grups('pagi', $tanggal, $tanggal), ['NS']))[0] ?? null,
-                'diatur' => $this->grupLaporan->has($tanggal->toDateString()),
+                'diatur' => (bool) $pengaturan?->aturGrup(),
             ],
+            'malamMinggu' => (bool) $pengaturan?->malam_minggu,
             'sections' => [
                 $this->section('malam', 'Shift 2', 'Shift malam · 20.05 - 05.00', $malam, $tanggal),
                 $this->section('pagi', 'Shift 1', 'Shift pagi & non shift · 07.00 - 16.00', $tanggal, $tanggal),
@@ -133,6 +135,15 @@ class LaporanAbsensiShift
     private function hariKerja(string $shift, Carbon $tanggal): Carbon
     {
         return $shift === 'malam' ? ShiftRotasi::hariKerjaShiftMalam($tanggal) : $tanggal->copy();
+    }
+
+    /**
+     * Tanggal ini punya shift tersebut yang dilaporkan: pagi = Senin - Jumat; malam = lihat ShiftRotasi::malamDilaporkan()
+     * (Jumat malam tidak dipakai kalau Senin berikutnya memakai Minggu malam, dan sebaliknya).
+     */
+    private function adaShift(string $shift, Carbon $tanggal): bool
+    {
+        return $shift === 'malam' ? ShiftRotasi::malamDilaporkan($tanggal, $this->grupLaporan) : ! $tanggal->isWeekend();
     }
 
     /**
@@ -296,7 +307,7 @@ class LaporanAbsensiShift
     }
 
     /**
-     * Persentase ketidakhadiran shift ini per hari kerja (Senin - Jumat) dalam bulan tanggal laporan.
+     * Persentase ketidakhadiran shift ini per tanggal yang punya shift itu (lihat adaShift()) dalam bulan tanggal laporan.
      * "tanpa_cuti" dan "leader" (Asst. Leader up) selalu tidak menghitung cuti. Hari setelah tanggal laporan dibiarkan kosong.
      */
     private function grafik(string $shift, Carbon $tanggal, ?Carbon $start = null, ?Carbon $end = null, ?Carbon $hariKerjaTanggal = null): array
@@ -307,7 +318,7 @@ class LaporanAbsensiShift
         // [Y-m-d] => hari kerja dan grup shift ini, hanya hari kerja sampai tanggal laporan.
         $jadwal = [];
         for ($day = $start->copy(); $day->lte($end) && $day->lte($tanggal); $day->addDay()) {
-            if (! $day->isWeekend()) {
+            if ($this->adaShift($shift, $day)) {
                 $hariKerja = $day->isSameDay($tanggal) && $hariKerjaTanggal ? $hariKerjaTanggal : $this->hariKerja($shift, $day);
                 $jadwal[$day->toDateString()] = ['hariKerja' => $hariKerja->toDateString(), 'grups' => $this->grups($shift, $day, $hariKerja)];
             }
@@ -357,7 +368,7 @@ class LaporanAbsensiShift
         $points = [];
 
         for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
-            if ($day->isWeekend()) {
+            if (! $this->adaShift($shift, $day)) {
                 continue;
             }
 

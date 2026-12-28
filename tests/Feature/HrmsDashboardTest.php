@@ -314,6 +314,20 @@ class HrmsDashboardTest extends TestCase
         $this->assertSame(1, $hariIni['tidakHadir']);
     }
 
+    public function test_senin_memakai_minggu_malam_kalau_dipilih_di_laporan_detail(): void
+    {
+        Carbon::setTestNow('2026-10-19 10:00:00');
+        ShiftRotasi::create(['tanggal_mulai' => '2026-10-05', 'grup_pagi' => 'A']);
+        LaporanShiftGrup::create(['tanggal' => '2026-10-19', 'malam_minggu' => true]);
+        Karyawan::where('nik', '0003')->update(['group' => 'B']);
+        Absensi::create(['karyawan_id' => Karyawan::where('nik', '0003')->value('id'), 'tanggal' => '2026-10-18', 'kode' => 'S']);
+
+        $shifts = HrmsDashboard::build($this->hrmsAdmin())['hariIni']['perShift'];
+
+        $this->assertSame('Shift 2 · Malam · 18 Okt', $shifts[1]['label']);
+        $this->assertSame(1, $shifts[1]['tidakHadir']);
+    }
+
     public function test_hari_pergantian_rotasi_grup_yang_sama_masuk_shift_2_kemarin_dan_shift_1_hari_ini(): void
     {
         // Senin 19 Okt: A pagi. Shift malam yang diambil Jumat 16 Okt: pergantian mulai Jumat malam, jadi sudah grup B.
