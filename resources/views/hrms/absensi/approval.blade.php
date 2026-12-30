@@ -20,9 +20,8 @@
     .k-gray { background: #eef0f4; color: var(--muted); }
     .k-tag { display: inline-block; min-width: 40px; padding: 3px 8px; text-align: center; font-size: 12px; font-style: normal; }
     .arrow { color: var(--muted); margin: 0 4px; }
-    /* Ada rincian perubahan saat di-hover: garis putus-putus sebagai penanda. */
+    /* Ada rincian perubahan saat di-hover: kursor tanda tanya sebagai penanda. */
     td.ada-rincian { cursor: help; }
-    td.ada-rincian .perubahan { padding-bottom: 3px; border-bottom: 1px dashed var(--faint); }
     .ap-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .ap-amber { background: #fef3c7; color: #92400e; }
     .ap-green { background: #dcfce7; color: #15803d; }
