@@ -132,6 +132,27 @@ class AbsensiApprovalTest extends TestCase
         $this->assertSame(AbsensiApproval::STATUS_APPROVED, $approval->fresh()->status);
     }
 
+    public function test_hover_perubahan_berisi_rincian_tanggal_tapi_tidak_untuk_pengajuan_tanpa_perubahan(): void
+    {
+        $approval = fn (string $tanggalAbsensi, string $tanggalBaru, string $keteranganBaru) => AbsensiApproval::create([
+            'absensi_id' => Absensi::create(['karyawan_id' => $this->andi->id, 'tanggal' => $tanggalAbsensi, 'kode' => 'CT'])->id,
+            'karyawan_id' => $this->andi->id,
+            'tanggal_lama' => '2026-10-14', 'kode_lama' => 'CT', 'keterangan_lama' => 'Cuti',
+            'tanggal_baru' => $tanggalBaru, 'kode_baru' => 'CT', 'keterangan_baru' => $keteranganBaru,
+            'alasan' => 'Cuti', 'status' => AbsensiApproval::STATUS_PENDING, 'requested_by' => $this->deptAdmin->id,
+        ]);
+
+        $pindah = $approval('2026-10-01', '2026-10-16', 'Cuti');
+        $tetap = $approval('2026-10-02', '2026-10-14', 'Cuti');
+
+        $this->assertSame(['Tanggal: Rab, 14 Okt 2026 → Jum, 16 Okt 2026'], $pindah->rincianPerubahan());
+        $this->assertSame([], $tetap->rincianPerubahan());
+
+        $this->actingAs($this->hrmsAdmin)->get(route('hrms.absensi.approval'))->assertOk()
+            ->assertSee('title="Tanggal: Rab, 14 Okt 2026 → Jum, 16 Okt 2026"', false)
+            ->assertSee('class="nowrap ada-rincian"', false);
+    }
+
     public function test_pending_approvals_show_action_toast_for_hrms_admin_only(): void
     {
         $toastId = 'data-toast="action-hrms-'.md5(route('hrms.absensi.approval')).'-1"';

@@ -1389,5 +1389,8 @@
     "Batalkan libur": "休日を取り消す",
     "Libur (karyawan tetap dianggap masuk)": "休日（従業員は出勤扱いのまま）",
     ":tanggal ditandai libur.": ":tanggal を休日にしました。",
-    ":tanggal tidak lagi ditandai libur.": ":tanggal の休日を取り消しました。"
+    ":tanggal tidak lagi ditandai libur.": ":tanggal の休日を取り消しました。",
+    "Tanggal: :lama → :baru": "日付：:lama → :baru",
+    "Menit: :lama → :baru": "分数：:lama → :baru",
+    "Keterangan: :lama → :baru": "備考：:lama → :baru"
 }

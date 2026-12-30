@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Pengajuan perubahan / penghapusan absensi oleh Admin Departemen.
@@ -56,6 +57,30 @@ class AbsensiApproval extends Model
     public function isDeletion(): bool
     {
         return $this->kode_baru === null;
+    }
+
+    /**
+     * Perubahan selain kode (tanggal, menit, keterangan) dari lama ke baru, untuk keterangan saat kolom Perubahan di-hover.
+     * Kosong kalau tidak ada yang berubah selain lampiran / alasan (mis. pengajuan cuti pertama) atau pengajuan hapus.
+     *
+     * @return list<string>
+     */
+    public function rincianPerubahan(): array
+    {
+        if ($this->isDeletion()) {
+            return [];
+        }
+
+        $tanggal = fn (Carbon $date) => $date->translatedFormat('D, d M Y');
+
+        return array_values(array_filter([
+            ! $this->tanggal_lama->isSameDay($this->tanggal_baru)
+                ? __('Tanggal: :lama → :baru', ['lama' => $tanggal($this->tanggal_lama), 'baru' => $tanggal($this->tanggal_baru)]) : null,
+            $this->menit_lama !== $this->menit_baru
+                ? __('Menit: :lama → :baru', ['lama' => $this->menit_lama ?? '-', 'baru' => $this->menit_baru ?? '-']) : null,
+            (string) $this->keterangan_lama !== (string) $this->keterangan_baru
+                ? __('Keterangan: :lama → :baru', ['lama' => $this->keterangan_lama ?: '-', 'baru' => $this->keterangan_baru ?: '-']) : null,
+        ]));
     }
 
     public function statusLabel(): string

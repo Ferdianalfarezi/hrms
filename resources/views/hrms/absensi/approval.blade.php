@@ -20,6 +20,9 @@
     .k-gray { background: #eef0f4; color: var(--muted); }
     .k-tag { display: inline-block; min-width: 40px; padding: 3px 8px; text-align: center; font-size: 12px; font-style: normal; }
     .arrow { color: var(--muted); margin: 0 4px; }
+    /* Ada rincian perubahan saat di-hover: garis putus-putus sebagai penanda. */
+    td.ada-rincian { cursor: help; }
+    td.ada-rincian .perubahan { padding-bottom: 3px; border-bottom: 1px dashed var(--faint); }
     .ap-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
     .ap-amber { background: #fef3c7; color: #92400e; }
     .ap-green { background: #dcfce7; color: #15803d; }
@@ -122,10 +125,14 @@
                                 <div class="small muted">&rarr; {{ $approval->tanggal_baru->translatedFormat('D, d M Y') }}</div>
                             @endif
                         </td>
-                        <td class="nowrap">
-                            {!! $tag($approval->kode_lama) !!}@if ($approval->menit_lama)<span class="small muted"> {{ $approval->menit_lama }}m</span>@endif
-                            <span class="arrow">&rarr;</span>
-                            {!! $tag($approval->kode_baru) !!}@if ($approval->menit_baru)<span class="small muted"> {{ $approval->menit_baru }}m</span>@endif
+                        {{-- Hover: rincian tanggal / menit / keterangan yang diubah. Tanpa perubahan (mis. pengajuan cuti pertama) tidak ada keterangan. --}}
+                        @php($rincian = $approval->rincianPerubahan())
+                        <td @class(['nowrap', 'ada-rincian' => $rincian]) @if ($rincian) title="{{ implode("\n", $rincian) }}" @endif>
+                            <span class="perubahan">
+                                {!! $tag($approval->kode_lama) !!}@if ($approval->menit_lama)<span class="small muted"> {{ $approval->menit_lama }}m</span>@endif
+                                <span class="arrow">&rarr;</span>
+                                {!! $tag($approval->kode_baru) !!}@if ($approval->menit_baru)<span class="small muted"> {{ $approval->menit_baru }}m</span>@endif
+                            </span>
                         </td>
                         <td class="nowrap small">
                             @if ($approval->evidence_path)
